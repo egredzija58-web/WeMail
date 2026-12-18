@@ -1,0 +1,115 @@
+package com.egredzija.wemail.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import com.egredzija.wemail.WeMailApp
+import com.egredzija.wemail.sync.Notifier
+import kotlinx.coroutines.delay
+
+sealed class Screen {
+    data object Inbox : Screen()
+    data class Thread(val convId: String) : Screen()
+    data class Compose(val accountId: String? = null, val to: String = "", val subject: String = "", val body: String = "") : Screen()
+    data object Settings : Screen()
+    data object AddAccount : Screen()
+}
+
+class MainActivity : ComponentActivity() {
+    private val openConv = mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        )
+        super.onCreate(savedInstanceState)
+        Notifier.resetSummary(this)
+        openConv.value = intent?.getStringExtra("conv")
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        val store = (application as WeMailApp).store
+        setContent {
+            val state by store.state.collectAsState()
+            WeMailTheme(state.settings) {
+                AppRoot(store, openConv.value) { openConv.value = null }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openConv.value = intent.getStringExtra("conv")
+    }
+
+    override fun onResume() { super.onResume(); WeMailApp.inForeground = true; Notifier.resetSummary(this) }
+    override fun onPause() { super.onPause(); WeMailApp.inForeground = false }
+}
+
+@Composable
+fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedOpen: () -> Unit) {
+    val wm = LocalWm.current
+    val stack = remember { mutableStateListOf<Screen>(Screen.Inbox) }
+    var splash by remember { mutableStateOf(!WeMailApp.launchSynced) }
+    val sync = remember { SyncController(store) }
+
+    LaunchedEffect(Unit) {
+        if (!WeMailApp.launchSynced) {
+            WeMailApp.launchSynced = true
+            if (store.value.settings.syncOnLaunch && store.value.accounts.isNotEmpty()) sync.start(null, SyncMode.LAUNCH)
+            delay(1500)
+            splash = false
+        }
+    }
+    LaunchedEffect(openConv) {
+        if (openConv != null) {
+            if (store.value.conversations.any { it.id == openConv }) {
+                store.markRead(openConv)
+                stack.add(Screen.Thread(openConv))
+            }
+            consumedOpen()
+        }
+    }
+
+    fun push(s: Screen) { stack.add(s) }
+    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    BackHandler(enabled = stack.size > 1) { pop() }
+
+    Box(Modifier.fillMaxSize().background(wm.view)) {
+        Box(Modifier.fillMaxSize().systemBarsPadding()) {
+            when (val top = stack.last()) {
+                Screen.Inbox -> InboxScreen(store, sync, ::push)
+                is Screen.Thread -> ThreadScreen(store, top.convId, ::pop, ::push)
+                is Screen.Compose -> ComposeScreen(store, top, ::pop)
+                Screen.Settings -> SettingsScreen(store, ::pop, ::push)
+                Screen.AddAccount -> AddAccountScreen(store, ::pop)
+            }
+        }
+        AnimatedVisibility(visible = splash, exit = fadeOut()) { SplashScreen() }
+    }
+}

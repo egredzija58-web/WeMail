@@ -1,2 +1,26 @@
 # WeMail
-Fork thunderbird aplikacije
+
+Klijent e-pošte za Android, GTK4 / Adwaita izgled, više računa (Gmail i ostali) bez Google računa u sustavu.
+
+## Verzija 0.0.1: testna (dummy) verzija
+
+Ova verzija nema pravu e-poštu. Služi za isprobavanje izgleda i ponašanja:
+
+- **Lažno dodavanje računa**, najviše 3 (Gmail, Outlook, Yahoo, IMAP). Lozinka se ne provjerava i ne sprema.
+- **Lažni mailovi**: svaka ručna sinkronizacija (tipka gore lijevo ili „povuci listu i drži 2 s”) doda 1–3 maila po računu,
+  dio njih kao odgovori u postojećim razgovorima, neki s prilozima.
+- **Automatska sinkronizacija** (Postavke → Sinkronizacija) svaki put doda jedan lažni mail i pošalje obavijest.
+- Kartice računa na dnu, prikvačeni razgovori, sjenčanje, utišavanje, brisanje povlačenjem ulijevo.
+- Razgovor kao poruke ili kao cijeli mailovi, odgovor samo jednoj osobi, pregled priloga u aplikaciji.
+- Postavke izgleda (Adwaita / Ubuntu, svijetla / tamna, boja isticanja), izgled liste, obavijesti po računu i noćni mod.
+
+Kad se ukloni testni dio i doda prava e-pošta, verzija prelazi na **0.1**.
+
+## Preuzimanje
+
+Svaki push na `main` pokreće GitHub Actions koji izgradi APK i objavi ga pod **Releases** (označeno kao pre-release).
+
+## Potpisni ključ
+
+`app/dummy.keystore` služi **samo za testnu verziju** da se nove 0.0.x verzije instaliraju preko starih.
+Za 0.1 se radi novi ključ koji se drži u GitHub secretu, nikad u repozitoriju.

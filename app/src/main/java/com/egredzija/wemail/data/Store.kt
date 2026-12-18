@@ -1,0 +1,177 @@
+package com.egredzija.wemail.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executors
+
+data class AppState(
+    val accounts: List<Account> = emptyList(),
+    val conversations: List<Conversation> = emptyList(),
+    val settings: Settings = Settings()
+)
+
+/**
+ * Sve stanje aplikacije u jednoj JSON datoteci. Za testnu verziju to je dovoljno;
+ * prava verzija (0.1) prelazi na bazu.
+ */
+class Store(context: Context) {
+    private val file = File(context.filesDir, "wemail.json")
+    private val io = Executors.newSingleThreadExecutor()
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<AppState> = _state.asStateFlow()
+    val value: AppState get() = _state.value
+
+    @Synchronized
+    fun update(f: (AppState) -> AppState) {
+        val next = f(_state.value)
+        _state.value = next
+        val json = encode(next).toString()
+        io.execute { runCatching { file.writeText(json) } }
+    }
+
+    // ---- računi ----
+
+    fun addAccount(name: String, email: String, provider: Provider, color: Long): Account? {
+        if (value.accounts.size >= MAX_ACCOUNTS) return null
+        val acc = Account(UUID.randomUUID().toString().take(8), name.ifBlank { provider.label }, email.trim(), provider, color)
+        update { s -> s.copy(accounts = s.accounts + acc) }
+        return acc
+    }
+
+    fun updateAccount(id: String, f: (Account) -> Account) =
+        update { s -> s.copy(accounts = s.accounts.map { if (it.id == id) f(it) else it }) }
+
+    fun removeAccount(id: String) =
+        update { s -> s.copy(accounts = s.accounts.filter { it.id != id }, conversations = s.conversations.filter { it.accountId != id }) }
+
+    fun moveAccount(id: String, delta: Int) = update { s ->
+        val list = s.accounts.toMutableList()
+        val i = list.indexOfFirst { it.id == id }
+        val j = i + delta
+        if (i < 0 || j !in list.indices) s else {
+            val a = list.removeAt(i); list.add(j, a); s.copy(accounts = list)
+        }
+    }
+
+    // ---- razgovori ----
+
+    fun updateConv(id: String, f: (Conversation) -> Conversation) =
+        update { s -> s.copy(conversations = s.conversations.map { if (it.id == id) f(it) else it }) }
+
+    fun deleteConv(id: String): Conversation? {
+        val c = value.conversations.find { it.id == id } ?: return null
+        update { s -> s.copy(conversations = s.conversations.filter { it.id != id }) }
+        return c
+    }
+
+    fun restoreConv(c: Conversation) = update { s -> s.copy(conversations = listOf(c) + s.conversations) }
+
+    fun reply(convId: String, text: String) {
+        val conv = value.conversations.find { it.id == convId } ?: return
+        val acc = value.accounts.find { it.id == conv.accountId } ?: return
+        val me = Person("Ja", acc.email, 0xFF3584E4)
+        val others = conv.participants.filter { it.email != acc.email }.map { it.name }
+        val msg = Message(UUID.randomUUID().toString(), me, true, others, System.currentTimeMillis(), text, "Poslano iz WeMaila")
+        update { s ->
+            val updated = conv.copy(messages = conv.messages + msg, unread = false)
+            s.copy(conversations = listOf(updated) + s.conversations.filter { it.id != convId })
+        }
+    }
+
+    fun newConversation(accountId: String, to: String, subject: String, body: String) {
+        val acc = value.accounts.find { it.id == accountId } ?: return
+        val me = Person("Ja", acc.email, 0xFF3584E4)
+        val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, "Poslano iz WeMaila")
+        val conv = Conversation(UUID.randomUUID().toString(), accountId, subject.ifBlank { "(bez teme)" }, "inbox", listOf(msg), unread = false)
+        update { s -> s.copy(conversations = listOf(conv) + s.conversations) }
+    }
+
+    fun markRead(id: String) = updateConv(id) { it.copy(unread = false) }
+
+    fun settings(f: (Settings) -> Settings) = update { s -> s.copy(settings = f(s.settings)) }
+
+    fun resetSettings() = update { s ->
+        s.copy(settings = Settings(), accounts = s.accounts.mapIndexed { i, a ->
+            a.copy(notif = NotifMode.SYSTEM, color = ACCOUNT_COLORS[i % ACCOUNT_COLORS.size], pinnedFolders = setOf("inbox"))
+        })
+    }
+
+    // ---- JSON ----
+
+    private fun load(): AppState = runCatching {
+        if (!file.exists()) AppState() else decode(JSONObject(file.readText()))
+    }.getOrElse { AppState() }
+
+    private fun encode(s: AppState) = JSONObject().apply {
+        put("accounts", JSONArray().apply { s.accounts.forEach { put(encAcc(it)) } })
+        put("conversations", JSONArray().apply { s.conversations.forEach { put(encConv(it)) } })
+        put("settings", encSettings(s.settings))
+    }
+
+    private fun decode(o: JSONObject) = AppState(
+        accounts = o.optJSONArray("accounts").objs().map(::decAcc),
+        conversations = o.optJSONArray("conversations").objs().map(::decConv),
+        settings = o.optJSONObject("settings")?.let(::decSettings) ?: Settings()
+    )
+
+    private fun JSONArray?.objs(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+    private fun JSONArray?.strs(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }
+
+    private fun encAcc(a: Account) = JSONObject().put("id", a.id).put("name", a.name).put("email", a.email)
+        .put("provider", a.provider.name).put("color", a.color).put("notif", a.notif.name)
+        .put("pinned", JSONArray(a.pinnedFolders.toList()))
+
+    private fun decAcc(o: JSONObject) = Account(
+        o.getString("id"), o.getString("name"), o.getString("email"),
+        runCatching { Provider.valueOf(o.getString("provider")) }.getOrDefault(Provider.IMAP),
+        o.getLong("color"), runCatching { NotifMode.valueOf(o.getString("notif")) }.getOrDefault(NotifMode.SYSTEM),
+        o.optJSONArray("pinned").strs().toSet()
+    )
+
+    private fun encPerson(p: Person) = JSONObject().put("n", p.name).put("e", p.email).put("c", p.color)
+    private fun decPerson(o: JSONObject) = Person(o.getString("n"), o.getString("e"), o.getLong("c"))
+
+    private fun encAtt(a: Attachment) = JSONObject().put("n", a.name).put("k", a.kind.name).put("s", a.size)
+        .put("c1", a.c1).put("c2", a.c2).put("p", JSONArray(a.pages)).put("d", a.duration)
+
+    private fun decAtt(o: JSONObject) = Attachment(o.getString("n"), AttKind.valueOf(o.getString("k")), o.getString("s"),
+        o.optLong("c1", 0xFF99C1F1), o.optLong("c2", 0xFF26A269), o.optJSONArray("p").strs(), o.optString("d"))
+
+    private fun encMsg(m: Message) = JSONObject().put("id", m.id).put("from", encPerson(m.from)).put("mine", m.mine)
+        .put("to", JSONArray(m.to)).put("t", m.time).put("b", m.body).put("sig", m.signature)
+        .put("q", m.quote).put("qf", m.quoteFrom).put("att", JSONArray().apply { m.attachments.forEach { put(encAtt(it)) } })
+
+    private fun decMsg(o: JSONObject) = Message(o.getString("id"), decPerson(o.getJSONObject("from")), o.optBoolean("mine"),
+        o.optJSONArray("to").strs(), o.getLong("t"), o.getString("b"), o.optString("sig"), o.optString("q"), o.optString("qf"),
+        o.optJSONArray("att").objs().map(::decAtt))
+
+    private fun encConv(c: Conversation) = JSONObject().put("id", c.id).put("acc", c.accountId).put("subj", c.subject)
+        .put("folder", c.folder).put("unread", c.unread).put("pinned", c.pinned).put("muted", c.muted)
+        .put("shade", c.shade ?: JSONObject.NULL).put("group", c.group)
+        .put("msgs", JSONArray().apply { c.messages.forEach { put(encMsg(it)) } })
+
+    private fun decConv(o: JSONObject) = Conversation(o.getString("id"), o.getString("acc"), o.getString("subj"),
+        o.optString("folder", "inbox"), o.getJSONArray("msgs").objs().map(::decMsg), o.optBoolean("unread"),
+        o.optBoolean("pinned"), o.optBoolean("muted"), if (o.isNull("shade")) null else o.optLong("shade"), o.optBoolean("group"))
+
+    private fun encSettings(s: Settings) = JSONObject().put("family", s.family.name).put("mode", s.mode.name).put("accent", s.accent)
+        .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
+        .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
+        .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
+
+    private fun decSettings(o: JSONObject) = Settings(
+        runCatching { ThemeFamily.valueOf(o.getString("family")) }.getOrDefault(ThemeFamily.ADWAITA),
+        runCatching { ThemeMode.valueOf(o.getString("mode")) }.getOrDefault(ThemeMode.SYSTEM),
+        o.optString("accent", "auto"),
+        ListLook(o.optString("lStyle", "standard"), o.optString("lGap", "none"), o.optString("lDiv", "line"),
+            o.optString("lIcon", "medium"), o.optString("lShape", "circle")),
+        o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),
+        o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi")
+    )
+}

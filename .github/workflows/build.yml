@@ -1,0 +1,62 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, 'wemail-*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          grep -E '^e: |What went wrong|error:|Unresolved|> ' build.log | head -60 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+
+      - name: Read version
+        id: ver
+        run: |
+          v=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "name=$v" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/apk/release/app-release.apk "WeMail-$v.apk"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.name }}-build.${{ github.run_number }}
+          name: WeMail ${{ steps.ver.outputs.name }} (build ${{ github.run_number }})
+          prerelease: true
+          body: |
+            Testna verzija s lažnim računima i mailovima. Nije za stvarnu upotrebu.
+          files: WeMail-${{ steps.ver.outputs.name }}.apk
+
+      - name: Keep latest APK on the apk branch
+        run: |
+          mkdir -p /tmp/apk && cp "WeMail-${{ steps.ver.outputs.name }}.apk" /tmp/apk/
+          cd /tmp/apk
+          git init -q -b apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -q -m "APK ${{ steps.ver.outputs.name }} build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk

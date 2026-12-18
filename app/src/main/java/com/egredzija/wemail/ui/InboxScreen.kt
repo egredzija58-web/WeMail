@@ -1,0 +1,736 @@
+package com.egredzija.wemail.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Drafts
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.egredzija.wemail.data.Account
+import com.egredzija.wemail.data.Conversation
+import com.egredzija.wemail.data.Store
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+val FOLDERS: List<Triple<String, String, ImageVector>> = listOf(
+    Triple("inbox", "Pristigla pošta", Icons.Outlined.Inbox),
+    Triple("sent", "Poslano", Icons.Outlined.Send),
+    Triple("drafts", "Skice", Icons.Outlined.Drafts),
+    Triple("archive", "Arhiva", Icons.Outlined.Archive),
+    Triple("spam", "Neželjena pošta", Icons.Outlined.Report),
+    Triple("trash", "Smeće", Icons.Outlined.Delete),
+    Triple("work", "Projekti", Icons.Outlined.Folder)
+)
+
+val SHADES: List<Pair<Long?, String>> = listOf(
+    null to "Bez sjenčanja", 0xFFF6D32D to "Žuta", 0xFFFF7800 to "Narančasta", 0xFFE01B24 to "Crvena",
+    0xFF33D17A to "Zelena", 0xFF3584E4 to "Plava", 0xFF9141AC to "Ljubičasta"
+)
+
+private const val PULL_GO = 56f
+private const val TAB_ACTIVE_H = 44
+private const val TAB_PAD_BOTTOM = 8
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
+    val wm = LocalWm.current
+    val state by store.state.collectAsState()
+    val accounts = state.accounts
+    val look = state.settings.list
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    var tab by remember { mutableStateOf<String?>(null) }
+    if (tab != null && accounts.none { it.id == tab }) tab = null
+    var folder by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var drawer by remember { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var swipeOpen by remember { mutableStateOf<String?>(null) }
+    var deleted by remember { mutableStateOf<Conversation?>(null) }
+    val accById = accounts.associateBy { it.id }
+
+    LaunchedEffect(deleted) { if (deleted != null) { delay(4000); deleted = null } }
+
+    // Što se prikazuje
+    val inTab = state.conversations.filter { tab == null || it.accountId == tab }
+    val shown = when (val f = folder?.second) {
+        null, "inbox" -> inTab.filter { it.folder == "inbox" && (folder == null || it.accountId == folder!!.first) }
+        "sent" -> inTab.filter { c -> c.messages.any { it.mine } && (it_acc(c, folder)) }
+        else -> emptyList<Conversation>()
+    }
+    val pinned = shown.filter { it.pinned }
+    val rest = shown.filter { !it.pinned }
+    val unreadOf = { id: String? -> state.conversations.count { it.unread && it.folder == "inbox" && (id == null || it.accountId == id) } }
+
+    // Naslov
+    val tabAcc = tab?.let { accById[it] }
+    var title = tabAcc?.name ?: "Svi mailovi"
+    var subtitle = if (tabAcc == null) "${accounts.size} ${if (accounts.size == 1) "račun" else "računa"} · ${unreadOf(null)} nepročitano"
+        else "${tabAcc.email} · ${unreadOf(tabAcc.id)} nepročitano"
+    folder?.let { (a, f) -> if (f != "inbox") { title = FOLDERS.find { it.first == f }?.second ?: f; subtitle = accById[a]?.name ?: "" } }
+    var subColor: Color? = null
+
+    // Povuci i drži 2 s
+    var pull by remember { mutableFloatStateOf(0f) }
+    var hold by remember { mutableFloatStateOf(0f) }
+    val pullPx = with(density) { PULL_GO.dp.toPx() }
+    val pullDp = with(density) { pull.toDp() }
+    val holding = !sync.running && pullDp.value >= PULL_GO
+    when {
+        sync.running -> { subtitle = "Sinkroniziram " + (sync.scopeId?.let { accById[it]?.name } ?: "sve račune") + "…"; subColor = wm.accentText }
+        holding -> { subtitle = "Drži još malo za sinkronizaciju…"; subColor = wm.accentText }
+        pull > 4f -> subtitle = "Povuci niže i drži"
+        sync.syncedLabel != null -> subtitle = "${sync.syncedLabel} · sinkronizirano upravo sada"
+    }
+    LaunchedEffect(holding) {
+        if (holding) {
+            val t0 = System.currentTimeMillis()
+            while (true) {
+                val p = (System.currentTimeMillis() - t0) / 2000f
+                if (p >= 1f) { hold = 0f; sync.start(tab, SyncMode.PULL); break }
+                hold = p
+                delay(40)
+            }
+        } else hold = 0f
+    }
+    LaunchedEffect(sync.running) { if (!sync.running) pull = 0f else if (sync.mode == SyncMode.PULL) pull = pullPx }
+    val conn = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (pull > 0f && available.y < 0f && !sync.running) {
+                    val used = maxOf(available.y, -pull)
+                    pull += used
+                    return Offset(0f, used)
+                }
+                return Offset.Zero
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y > 0f && source == NestedScrollSource.UserInput && !sync.running && accounts.isNotEmpty()) {
+                    pull = (pull + available.y * 0.55f).coerceAtMost(pullPx * 1.8f)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (!sync.running) pull = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val listState = rememberLazyListState()
+    var fabHidden by remember { mutableStateOf(false) }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) fabHidden = true else { delay(450); fabHidden = false }
+    }
+
+    Box(Modifier.fillMaxSize().background(wm.view)) {
+        Column(Modifier.fillMaxSize()) {
+            HeaderBar(title, subtitle, subColor,
+                start = {
+                    val angle by animateFloatAsState(if (sync.running && sync.mode == SyncMode.BUTTON) 360f else 0f, label = "s")
+                    IconBtn(Icons.Outlined.Sync, "Sinkroniziraj sve račune", modifier = Modifier.rotate(angle)) { sync.start(null, SyncMode.BUTTON) }
+                },
+                end = { IconBtn(Icons.Outlined.Menu, "Mape i računi") { drawer = true } }
+            )
+
+            if (accounts.isEmpty()) {
+                EmptyAccounts { push(Screen.AddAccount) }
+                return@Column
+            }
+
+            // Okvir liste + kartice na dnu, s obrubom u boji odabranog računa
+            val tabs = listOf<Account?>(null) + accounts
+            val activeIdx = tabs.indexOfFirst { it?.id == tab }.coerceAtLeast(0)
+            val selColor = tabAcc?.let { wm.text(Color(it.color)) }
+            val inactiveBg = if (wm.dark) mix(wm.view, Color.White, 0.09f) else mix(wm.view, wm.fg, 0.07f)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().drawWithContent {
+                    drawContent()
+                    if (selColor != null) {
+                        val pad = 6.dp.toPx(); val gap = 4.dp.toPx(); val r = 14.dp.toPx(); val tr = 10.dp.toPx(); val sw = 1.5.dp.toPx()
+                        val L = pad + sw / 2; val R = size.width - pad - sw / 2; val T = 8.dp.toPx() + sw / 2
+                        val B = size.height - (TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp.toPx()
+                        val tb = B + TAB_ACTIVE_H.dp.toPx() - sw / 2
+                        val n = tabs.size
+                        val tw = (size.width - 2 * pad - gap * (n - 1)) / n
+                        val x0 = (pad + activeIdx * (tw + gap)).coerceAtLeast(L)
+                        val x1 = (pad + activeIdx * (tw + gap) + tw).coerceAtMost(R)
+                        val first = activeIdx == 0; val last = activeIdx == n - 1
+                        val p = Path().apply {
+                            moveTo(L, T + r); quadraticTo(L, T, L + r, T); lineTo(R - r, T); quadraticTo(R, T, R, T + r)
+                            if (last) lineTo(R, tb - tr) else { lineTo(R, B - r); quadraticTo(R, B, R - r, B); lineTo(x1, B); lineTo(x1, tb - tr) }
+                            quadraticTo(x1, tb, x1 - tr, tb); lineTo(x0 + tr, tb); quadraticTo(x0, tb, x0, tb - tr)
+                            if (first) lineTo(L, T + r) else { lineTo(x0, B); lineTo(L + r, B); quadraticTo(L, B, L, B - r); lineTo(L, T + r) }
+                            close()
+                        }
+                        drawPath(p, selColor, style = Stroke(width = sw, cap = StrokeCap.Round))
+                    }
+                }
+            ) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 8.dp)) {
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).background(wm.view)) {
+                        if (pinned.isNotEmpty()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))) {
+                                Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.PushPin, null, tint = wm.dim, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Prikvačeno", color = wm.dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                                pinned.forEach { c ->
+                                    MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id,
+                                        onSwipe = { open -> swipeOpen = if (open) c.id else null },
+                                        onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
+                                        onLong = { swipeOpen = null; menuFor = c.id },
+                                        onDelete = { deleted = store.deleteConv(c.id); swipeOpen = null },
+                                        onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
+                                        onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            Divider()
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize().nestedScroll(conn).offset { IntOffset(0, (pull * 0.6f).roundToInt()) },
+                                verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))
+                            ) {
+                                item {
+                                    Text(if (folder == null || folder?.second == "inbox") "Najnovije" else title, color = wm.dim, fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
+                                }
+                                if (rest.isEmpty()) item {
+                                    Text(
+                                        if (folder != null && folder?.second !in listOf("inbox", "sent")) "Mapa je prazna. U testnoj verziji lažni mailovi stižu samo u Pristiglu poštu."
+                                        else "Nema mailova. Povuci listu prema dolje i drži ili dodirni sinkronizaciju gore lijevo.",
+                                        color = wm.dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp)
+                                    )
+                                }
+                                items(rest, key = { it.id }) { c ->
+                                    MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id,
+                                        onSwipe = { open -> swipeOpen = if (open) c.id else null },
+                                        onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
+                                        onLong = { swipeOpen = null; menuFor = c.id },
+                                        onDelete = { deleted = store.deleteConv(c.id); swipeOpen = null },
+                                        onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
+                                        onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
+                                }
+                                item { Spacer(Modifier.height(90.dp)) }
+                            }
+                            PullIndicator(pull, pullPx, hold, sync.running && sync.mode == SyncMode.PULL)
+                        }
+                    }
+                }
+                // Kartice
+                Row(
+                    Modifier.fillMaxWidth().height((TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp).padding(start = 6.dp, end = 6.dp, bottom = TAB_PAD_BOTTOM.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    tabs.forEachIndexed { i, acc ->
+                        val on = i == activeIdx
+                        val c = acc?.let { Color(it.color) } ?: wm.accent
+                        val n = unreadOf(acc?.id)
+                        Box(
+                            Modifier.weight(1f).padding(top = if (on) 0.dp else 4.dp).height(if (on) TAB_ACTIVE_H.dp else 36.dp)
+                                .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                                .background(if (on) wm.view else inactiveBg)
+                                .clickable(role = Role.Tab) { tab = acc?.id; folder = null },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                if (acc == null) Icon(Icons.Outlined.Inbox, null, tint = if (on) wm.text(c) else wm.fg, modifier = Modifier.size(16.dp))
+                                else SolidBadge(acc.name, c, 18.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(acc?.name ?: state.settings.allTabName, color = if (on) wm.text(c) else wm.fg, fontSize = 13.sp,
+                                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (n > 0 && !on) {
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 4.dp).height(16.dp).widthIn(min = 16.dp)
+                                        .clip(RoundedCornerShape(8.dp)).background(fit(c, Color.White, Color.Black)).padding(horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) { Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (accounts.isNotEmpty()) {
+            val tabsCount = accounts.size + 1
+            val activeIdx = (listOf<String?>(null) + accounts.map { it.id }).indexOf(tab).coerceAtLeast(0)
+            Fab(hidden = fabHidden || drawer || menuFor != null, moveLeft = activeIdx >= tabsCount - 2 && tabsCount > 2) {
+                push(Screen.Compose(tab))
+            }
+        }
+
+        // Prozor sinkronizacije (tipka gore lijevo)
+        AnimatedVisibility(sync.popup, enter = fadeIn() + scaleIn(initialScale = 0.95f), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) {
+            SyncPopup(sync, accounts)
+        }
+
+        // Poništi brisanje
+        deleted?.let { d ->
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 72.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp)).background(if (wm.dark) Color(0xFFF2F2F2) else Color(0xFF2E2E32))
+                    .padding(start = 16.dp, end = 6.dp).height(48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Obrisano: ${d.subject}", color = if (wm.dark) Color(0xFF1B1B1F) else Color.White, fontSize = 14.sp,
+                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { store.restoreConv(d); deleted = null }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Text("Poništi", color = if (wm.dark) fit(wm.accent, Color(0xFFF2F2F2), Color.Black) else fit(wm.accent, Color(0xFF2E2E32), Color.White),
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
+
+        // Bočni izbornik s mapama (s desna, 70 %)
+        AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { drawer = false })
+        }
+        AnimatedVisibility(drawer, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }, modifier = Modifier.align(Alignment.CenterEnd)) {
+            FolderDrawer(store, accounts, tab, folder,
+                onPick = { a, f -> folder = if (f == "inbox" && tab != null) null else a to f; drawer = false },
+                onSettings = { drawer = false; push(Screen.Settings) },
+                onClose = { drawer = false })
+        }
+
+        // Izbornik na dugi pritisak
+        val mc = menuFor?.let { id -> state.conversations.find { it.id == id } }
+        if (mc != null) {
+            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuFor = null })
+            ConvMenu(mc, Modifier.align(Alignment.BottomCenter),
+                onPin = { store.updateConv(mc.id) { it.copy(pinned = !it.pinned) }; menuFor = null },
+                onShade = { s -> store.updateConv(mc.id) { it.copy(shade = s) } },
+                onMute = { store.updateConv(mc.id) { it.copy(muted = !it.muted) }; menuFor = null },
+                onDelete = { deleted = store.deleteConv(mc.id); menuFor = null })
+        }
+    }
+}
+
+private fun it_acc(c: Conversation, folder: Pair<String, String>?) = folder == null || c.accountId == folder.first
+
+fun gapDp(g: String) = when (g) { "small" -> 4.dp; "medium" -> 8.dp; "large" -> 14.dp; else -> 0.dp }
+
+@Composable
+private fun EmptyAccounts(onAdd: () -> Unit) {
+    val wm = LocalWm.current
+    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        AppIcon(96.dp)
+        Spacer(Modifier.height(20.dp))
+        Text("Dobro došao u WeMail", color = wm.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("Ovo je testna verzija 0.0.1. Računi i mailovi su lažni, ništa se ne šalje na internet. Možeš dodati do 3 računa.",
+            color = wm.dim, fontSize = 14.sp)
+        Spacer(Modifier.height(24.dp))
+        PillButton("Dodaj račun", modifier = Modifier.fillMaxWidth(), onClick = onAdd)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MailRow(
+    c: Conversation, acc: Account?, showAcct: Boolean, look: com.egredzija.wemail.data.ListLook, swiped: Boolean,
+    onSwipe: (Boolean) -> Unit, onOpen: () -> Unit, onLong: () -> Unit, onDelete: () -> Unit, onUnpin: () -> Unit, onUnmute: () -> Unit
+) {
+    val wm = LocalWm.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val trashPx = with(density) { 88.dp.toPx() }
+    val offset = remember(c.id) { Animatable(0f) }
+    LaunchedEffect(swiped) { offset.animateTo(if (swiped) -trashPx else 0f) }
+
+    val rounded = look.style == "rounded"
+    val accColor = acc?.let { Color(it.color) } ?: wm.accent
+    val base = if (rounded) (if (wm.dark) mix(wm.view, Color.White, 0.06f) else mix(wm.view, wm.fg, 0.035f)) else wm.view
+    val bg = c.shade?.let { mix(base, Color(it), if (wm.dark) 0.22f else 0.16f) } ?: base
+    val shape = if (rounded) RoundedCornerShape(14.dp) else RectangleShape
+    val lineColor = if (look.divider == "color") wm.text(accColor) else wm.border
+    val iconSize = when (look.iconSize) { "small" -> 32.dp; "large" -> 48.dp; else -> 40.dp }
+    val last = c.last
+    val sender = c.messages.lastOrNull { !it.mine }?.from ?: last.from
+    val weight = if (c.unread) FontWeight.Bold else FontWeight.Normal
+
+    Box(Modifier.fillMaxWidth().padding(horizontal = if (rounded) 8.dp else 0.dp).clip(shape).background(Color(0xFFC01C28))) {
+        Box(
+            Modifier.align(Alignment.CenterEnd).width(88.dp).fillMaxHeight().clickable(onClickLabel = "Obriši", role = Role.Button, onClick = onDelete),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Outlined.Delete, "Obriši razgovor ${c.subject}", tint = Color.White, modifier = Modifier.size(24.dp)) }
+        Box(
+            Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.fillMaxWidth().clip(shape).background(bg)
+                .then(
+                    if (look.divider == "none") Modifier
+                    else if (rounded) Modifier.border(if (look.divider == "color") 1.5.dp else 1.dp, lineColor, shape)
+                    else Modifier.drawWithContent {
+                        drawContent()
+                        val h = (if (look.divider == "color") 2.dp else 1.dp).toPx()
+                        drawRect(lineColor, topLeft = Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
+                    }
+                )
+                .pointerInput(c.id) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { scope.launch { val open = offset.value < -trashPx / 2; onSwipe(open); offset.animateTo(if (open) -trashPx else 0f) } },
+                        onDragCancel = { scope.launch { offset.animateTo(if (swiped) -trashPx else 0f) } }
+                    ) { change, amount ->
+                        change.consume()
+                        scope.launch { offset.snapTo((offset.value + amount).coerceIn(-trashPx, 0f)) }
+                    }
+                }
+                .combinedClickable(onClick = onOpen, onLongClick = onLong, onLongClickLabel = "Opcije")
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.Top) {
+                when (look.iconShape) {
+                    "none" -> Text(sender.name.take(1), color = wm.text(Color(sender.color)), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
+                        modifier = Modifier.width(22.dp))
+                    "square" -> Avatar(sender.name, Color(sender.color), iconSize, RoundedCornerShape(iconSize * 0.22f))
+                    else -> Avatar(sender.name, Color(sender.color), iconSize)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(sender.name + if (c.messages.size > 1) " (${c.messages.size})" else "", color = wm.fg, fontWeight = weight, fontSize = 15.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(timeLabel(last.time), color = if (c.unread) wm.accentText else wm.dim, fontWeight = weight, fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(c.subject, color = wm.fg, fontWeight = weight, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text((if (last.mine) "Ja: " else "") + last.body, color = wm.dim, fontSize = 13.sp, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                if (c.group) { Spacer(Modifier.width(6.dp)); Tag("Grupa", mix(wm.view, wm.fg, 0.1f), wm.fg) }
+                                if (showAcct && acc != null) {
+                                    Spacer(Modifier.width(6.dp))
+                                    val soft = wm.soft(accColor)
+                                    Tag(acc.name, soft, wm.text(accColor, soft))
+                                }
+                            }
+                        }
+                        if (c.muted) IconSmall(Icons.Outlined.NotificationsOff, "Uključi obavijesti za ${c.subject}", wm.dim, onUnmute)
+                        if (c.pinned) IconSmall(Icons.Filled.PushPin, "Otkvači ${c.subject}", wm.accentText, onUnpin)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tag(text: String, bg: Color, fg: Color) {
+    Box(Modifier.height(18.dp).clip(RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun IconSmall(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = label, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
+private fun PullIndicator(pull: Float, goPx: Float, hold: Float, spinning: Boolean) {
+    val wm = LocalWm.current
+    if (pull <= 4f && !spinning) return
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.offset { IntOffset(0, (pull - with(density) { 44.dp.toPx() }).roundToInt()) }.size(40.dp).clip(CircleShape)
+                .background(wm.card).border(1.dp, wm.border, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (spinning) CircularProgressIndicator(Modifier.size(22.dp), color = wm.accentText, strokeWidth = 2.5.dp)
+            else {
+                CircularProgressIndicator(progress = { hold }, modifier = Modifier.size(28.dp), color = wm.accentText, trackColor = wm.border, strokeWidth = 2.5.dp)
+                Icon(Icons.Outlined.Refresh, "Povuci i drži za sinkronizaciju", tint = wm.accentText,
+                    modifier = Modifier.size(16.dp).rotate((minOf(pull, goPx) / goPx) * 270f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
+    val wm = LocalWm.current
+    val density = LocalDensity.current
+    var moved by remember { mutableStateOf<Offset?>(null) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wPx = with(density) { maxWidth.toPx() }; val hPx = with(density) { maxHeight.toPx() }
+        val fw = with(density) { 148.dp.toPx() }; val fh = with(density) { 56.dp.toPx() }
+        val margin = with(density) { 12.dp.toPx() }
+        val defY = hPx - with(density) { (TAB_ACTIVE_H + TAB_PAD_BOTTOM + 14).dp.toPx() } - fh
+        val defX = if (moveLeft) margin else wPx - margin - fw
+        val pos = moved ?: Offset(defX, defY)
+        AnimatedVisibility(!hidden, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f),
+            modifier = Modifier.offset { IntOffset(pos.x.roundToInt(), pos.y.roundToInt()) }) {
+            Row(
+                Modifier.size(148.dp, 56.dp).clip(RoundedCornerShape(18.dp)).background(wm.accentFill)
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            val cur = moved ?: Offset(defX, defY)
+                            moved = Offset(
+                                (cur.x + drag.x).coerceIn(8f, wPx - fw - 8f),
+                                (cur.y + drag.y).coerceIn(with(density) { 64.dp.toPx() }, defY)
+                            )
+                        }
+                    }
+                    .clickable(onClickLabel = "Novi mail", role = Role.Button, onClick = onClick),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Outlined.Edit, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Novi mail", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
+    val wm = LocalWm.current
+    val ok = if (wm.dark) Color(0xFF2EC27E) else Color(0xFF26A269)
+    Column(
+        Modifier.width(280.dp).clip(RoundedCornerShape(16.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (sync.popupDone) Box(Modifier.size(36.dp).clip(CircleShape).background(fit(ok, Color.White, Color.Black)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            } else CircularProgressIndicator(Modifier.size(30.dp), color = wm.accentText, strokeWidth = 3.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(if (sync.popupDone) "Sve je sinkronizirano" else "Sinkronizacija", color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(if (sync.popupDone) "Svi računi su ažurni" else "${sync.done.size} od ${accounts.size} računa gotovo", color = wm.dim, fontSize = 12.sp)
+            }
+        }
+        accounts.forEach { a ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SolidBadge(a.name, Color(a.color), 20.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(a.name, color = wm.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                if (a.id in sync.done || sync.popupDone) Icon(Icons.Outlined.Check, "Gotovo", tint = fit(ok, wm.card, if (wm.dark) Color.White else Color.Black), modifier = Modifier.size(18.dp))
+                else CircularProgressIndicator(Modifier.size(16.dp), color = wm.dim, strokeWidth = 2.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderDrawer(
+    store: Store, accounts: List<Account>, tab: String?, folder: Pair<String, String>?,
+    onPick: (String, String) -> Unit, onSettings: () -> Unit, onClose: () -> Unit
+) {
+    val wm = LocalWm.current
+    val open = remember { mutableStateMapOf<String, Boolean>() }
+    val single = tab != null
+    val list = accounts.filter { !single || it.id == tab }
+    BoxWithConstraints(Modifier.fillMaxHeight()) {
+        Column(Modifier.width(maxWidth * 0.7f).fillMaxHeight().background(wm.bg)) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (single) "Mape · ${list.firstOrNull()?.name ?: ""}" else "Računi i mape", color = wm.fg, fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconBtn(Icons.Outlined.Close, "Zatvori", onClick = onClose)
+            }
+            Divider()
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp)) {
+                list.forEach { a ->
+                    val isOpen = single || open[a.id] == true || (open[a.id] == null && a == accounts.firstOrNull())
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .then(if (single) Modifier else Modifier.clickable { open[a.id] = !isOpen }).padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SolidBadge(a.name, Color(a.color), 28.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(a.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(a.email, color = wm.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (!single) Icon(Icons.Outlined.ExpandMore, null, tint = wm.dim, modifier = Modifier.rotate(if (isOpen) 180f else 0f))
+                    }
+                    val shown = if (isOpen) FOLDERS else FOLDERS.filter { it.first in a.pinnedFolders }
+                    shown.forEach { (id, name, icon) ->
+                        val on = folder?.first == a.id && folder?.second == id
+                        val pinnedF = id in a.pinnedFolders
+                        val selBg = wm.soft(wm.accent, wm.bg)
+                        val count = if (id == "inbox") store.value.conversations.count { it.accountId == a.id && it.unread && it.folder == "inbox" } else 0
+                        Row(
+                            Modifier.padding(start = 12.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) selBg else Color.Transparent),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(Modifier.weight(1f).clickable { onPick(a.id, id) }.padding(start = 10.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, null, tint = if (on) wm.text(wm.accent, selBg) else wm.fg, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(name, color = if (on) wm.text(wm.accent, selBg) else wm.fg, fontSize = 14.sp,
+                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (count > 0) Text("$count", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Box(Modifier.size(40.dp).clickable(onClickLabel = if (pinnedF) "Otkvači mapu $name" else "Prikvači mapu $name") {
+                                store.updateAccount(a.id) { it.copy(pinnedFolders = if (pinnedF) it.pinnedFolders - id else it.pinnedFolders + id) }
+                            }, contentAlignment = Alignment.Center) {
+                                Icon(if (pinnedF) Icons.Filled.PushPin else Icons.Outlined.PushPin, null,
+                                    tint = if (pinnedF) wm.accentText else wm.dim, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp)); Divider(); Spacer(Modifier.height(4.dp))
+                }
+            }
+            Divider()
+            Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Settings, null, tint = wm.fg, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Postavke", color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConvMenu(c: Conversation, modifier: Modifier, onPin: () -> Unit, onShade: (Long?) -> Unit, onMute: () -> Unit, onDelete: () -> Unit) {
+    val wm = LocalWm.current
+    Column(modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.card).padding(8.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text(c.subject, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(c.participants.first().name + if (c.group) " · grupni razgovor" else "", color = wm.dim, fontSize = 13.sp)
+        }
+        Divider()
+        MenuItem(Icons.Outlined.PushPin, if (c.pinned) "Otkvači s vrha" else "Prikvači na vrh", wm.fg, onPin)
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.WaterDrop, null, tint = wm.fg, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(14.dp))
+                Text("Boja sjenčanja", color = wm.fg, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.padding(start = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SHADES.forEach { (col, name) ->
+                    val on = c.shade == col
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape)
+                            .background(col?.let { mix(wm.card, Color(it), if (wm.dark) 0.45f else 0.4f) } ?: wm.card)
+                            .border(2.dp, if (on) wm.fg else wm.border, CircleShape)
+                            .clickable(onClickLabel = name, role = Role.RadioButton) { onShade(col) },
+                        contentAlignment = Alignment.Center
+                    ) { if (col == null) Icon(Icons.Outlined.Block, name, tint = wm.dim, modifier = Modifier.size(16.dp)) }
+                }
+            }
+        }
+        MenuItem(if (c.muted) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
+            if (c.muted) "Uključi obavijesti" else "Utišaj razgovor (bez obavijesti)", wm.fg, onMute)
+        MenuItem(Icons.Outlined.Delete, "Obriši razgovor", fit(Color(0xFFE01B24), wm.card, if (wm.dark) Color.White else Color.Black), onDelete)
+    }
+}
+
+@Composable
+private fun MenuItem(icon: ImageVector, text: String, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(text, color = color, fontSize = 15.sp)
+    }
+}
