@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.egredzija.wemail.WeMailApp
 import com.egredzija.wemail.sync.Notifier
 import kotlinx.coroutines.delay
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private val openConv = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        androidx.core.splashscreen.SplashScreen.installSplashScreen(this)
+        installSplashScreen()
         if (savedInstanceState == null) Startup.coldStart = android.os.SystemClock.elapsedRealtime()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
