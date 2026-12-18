@@ -74,7 +74,8 @@ data class Conversation(
 }
 
 /** VVall-e teme: orange_egro (zadana) i egro_green, svaka u tamnoj i svijetloj verziji. */
-enum class ThemeFamily(val label: String) { ORANGE_EGRO("orange_egro"), EGRO_GREEN("egro_green") }
+/** Nazivi u aplikaciji: gray-orange (VVall-e orange_egro) i dark-green (VVall-e egro_green). */
+enum class ThemeFamily(val label: String) { ORANGE_EGRO("gray-orange"), EGRO_GREEN("dark-green") }
 enum class ThemeMode(val label: String) { SYSTEM("Sustav"), LIGHT("Svijetla"), DARK("Tamna") }
 
 data class ListLook(

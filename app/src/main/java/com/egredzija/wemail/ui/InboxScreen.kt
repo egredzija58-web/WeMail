@@ -253,7 +253,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             val tabs = listOf<Account?>(null) + accounts
             val activeIdx = tabs.indexOfFirst { it?.id == tab }.coerceAtLeast(0)
             val selColor = tabAcc?.let { wm.text(Color(it.color)) }
-            val trayBg = if (wm.dark) mix(wm.view, Color.White, 0.07f) else mix(wm.view, wm.fg, 0.06f)
+            val trayBg = if (wm.dark) mix(wm.view, Color.White, 0.07f) else mix(wm.view, wm.fg, 0.1f)
             val lastIdx = tabs.size - 1
             Column(
                 Modifier.weight(1f).fillMaxWidth().background(trayBg).drawWithContent {
@@ -481,7 +481,7 @@ private fun MailRow(
     val rounded = look.style == "rounded"
     val accColor = acc?.let { Color(it.color) } ?: wm.accent
     val base = if (rounded) (if (wm.dark) mix(wm.view, Color.White, 0.06f) else mix(wm.view, wm.fg, 0.035f)) else wm.view
-    val readBase = if (faded) (if (wm.dark) mix(base, Color.White, 0.05f) else mix(base, wm.fg, 0.035f)) else base
+    val readBase = if (faded) (if (wm.dark) mix(base, Color.White, 0.05f) else mix(base, wm.fg, 0.06f)) else base
     val bg = c.shade?.let { mix(readBase, Color(it), if (wm.dark) 0.22f else 0.16f) } ?: readBase
     val inner = 10.dp
     val shape = if (rounded) RoundedCornerShape(14.dp)

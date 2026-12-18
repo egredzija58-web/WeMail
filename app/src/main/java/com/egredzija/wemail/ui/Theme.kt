@@ -20,8 +20,9 @@ data class WmColors(
     val fg: Color, val dim: Color, val border: Color,
     val accent: Color, val accentFill: Color, val accentText: Color
 ) {
-    fun soft(c: Color, base: Color = view) = mix(c, base, if (dark) 0.78f else 0.86f)
-    fun text(c: Color, base: Color = view) = fit(c, base, if (dark) Color.White else Color.Black)
+    fun soft(c: Color, base: Color = view) = mix(c, base, if (dark) 0.78f else 0.8f)
+    // U svijetlom načinu jači kontrast (6:1) radi lakše orijentacije.
+    fun text(c: Color, base: Color = view) = if (dark) fit(c, base, Color.White) else fit(c, base, Color.Black, 6f)
 }
 
 /** VVall-e paleta oznaka; koristi se za boju isticanja, račune i sjenčanje. */
@@ -45,10 +46,10 @@ fun contrast(a: Color, b: Color): Float {
 }
 
 /** Pomakne boju prema [to] dok kontrast s [bg] ne dosegne 4,5:1. */
-fun fit(c: Color, bg: Color, to: Color): Color {
+fun fit(c: Color, bg: Color, to: Color, ratio: Float = 4.5f): Color {
     var k = 0f
     var o = c
-    while (contrast(o, bg) < 4.5f && k < 1f) { k += 0.05f; o = mix(c, to, k) }
+    while (contrast(o, bg) < ratio && k < 1f) { k += 0.05f; o = mix(c, to, k) }
     return o
 }
 
@@ -61,14 +62,15 @@ fun wmColors(s: Settings, systemDark: Boolean): WmColors {
     // bg (podloga postavki), view (lista), header (trake), card (kartice, izbornici), fg, dim, border
     val base = if (green) {
         if (dark) listOf(0xFF09090A, 0xFF0F1011, 0xFF17181A, 0xFF17181A, 0xFFE2E6E1, 0xFF8A918B, 0xFF26292B)
-        else listOf(0xFFECEFEC, 0xFFF7F9F7, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF1F2421, 0xFF5F6862, 0xFFD3DAD5)
+        else listOf(0xFFDDE3DE, 0xFFF7F9F7, 0xFFE6ECE7, 0xFFFFFFFF, 0xFF161B18, 0xFF4C5550, 0xFFBCC7BF)
     } else {
         if (dark) listOf(0xFF121315, 0xFF18191C, 0xFF24262A, 0xFF24262A, 0xFFE7E2DC, 0xFF9B958E, 0xFF34373D)
-        else listOf(0xFFF1EDE8, 0xFFFAF7F3, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF2A2622, 0xFF6D665F, 0xFFDDD6CE)
+        else listOf(0xFFE6E0D8, 0xFFFAF7F3, 0xFFEDE6DE, 0xFFFFFFFF, 0xFF1E1A17, 0xFF574F48, 0xFFC9BFB3)
     }.map { Color(it) }
     return WmColors(
         dark, base[0], base[1], base[2], base[3], base[4], base[5], base[6],
-        a, fit(a, Color(0xFFFFF6EE), Color.Black), fit(a, base[1], if (dark) Color.White else Color.Black)
+        a, fit(a, Color(0xFFFFF6EE), Color.Black, if (dark) 4.5f else 5f),
+        if (dark) fit(a, base[1], Color.White) else fit(a, base[1], Color.Black, 6f)
     )
 }
 
