@@ -34,7 +34,7 @@ object Notifier {
     private const val CH_SILENT = "wm_silent"
     private const val GROUP = "wemail_all"
     private const val SUMMARY_ID = 900_000
-    private const val ORANGE = 0xFFF28C28.toInt()
+    private const val ORANGE = 0xFFE95420.toInt()
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

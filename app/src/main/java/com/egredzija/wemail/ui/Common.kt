@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,22 +67,24 @@ val CenteredText = androidx.compose.ui.text.TextStyle(
     textAlign = TextAlign.Center
 )
 
-val ORANGE = Color(0xFFF28C28)
-val TILE = Color(0xFF2E3136)
-val SPLASH_BG = Color(0xFF24262B)
+val ORANGE = Color(0xFFE95420)
+val ORANGE_BACK = Color(0xFFA8401A)
+val TILE = Color(0xFF2C2C2C)
+val SPLASH_BG = Color(0xFF232323)
 
 @Composable
 fun AppIcon(size: Dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).clip(RoundedCornerShape(size * 0.24f)).background(TILE), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size * 0.7f)) {
-            val w = this.size.width
-            val ew = w * 0.63f; val eh = w * 0.44f
-            val left = (w - ew) / 2; val top = (w - eh) / 2
-            drawRoundRect(ORANGE, Offset(left, top), Size(ew, eh), CornerRadius(w * 0.07f))
-            val p = Path().apply {
-                moveTo(left + ew * 0.05f, top + eh * 0.08f); lineTo(w / 2, top + eh * 0.55f); lineTo(left + ew * 0.95f, top + eh * 0.08f)
-            }
-            drawPath(p, TILE, style = Stroke(width = w * 0.055f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        // Isti crtež kao ikona aplikacije (koordinate 0–108), povećan za cijelu pločicu.
+        Canvas(Modifier.requiredSize(size * 1.5f)) {
+            val k = this.size.width / 108f
+            fun flap(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, w: Float) =
+                drawPath(Path().apply { moveTo(x1 * k, y1 * k); lineTo(x2 * k, y2 * k); lineTo(x3 * k, y3 * k) }, TILE,
+                    style = Stroke(width = w * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawRoundRect(ORANGE_BACK, Offset(34 * k, 30 * k), Size(50 * k, 34 * k), CornerRadius(7 * k))
+            flap(38f, 35f, 59f, 49f, 80f, 35f, 4f)
+            drawRoundRect(ORANGE, Offset(24 * k, 44 * k), Size(54 * k, 36 * k), CornerRadius(8 * k))
+            flap(28.5f, 49f, 51f, 65f, 73.5f, 49f, 5f)
         }
     }
 }
@@ -95,7 +98,7 @@ fun SplashScreen() {
         AppIcon(132.dp)
         Spacer(Modifier.height(22.dp))
         Row {
-            Text("We", color = Color(0xFFECEDEF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("We", color = Color(0xFFF7F7F7), fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Mail", color = ORANGE, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
