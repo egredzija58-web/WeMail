@@ -153,12 +153,12 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
 
         if (menu) {
             val shownMsg = single?.let { conv.messages.getOrNull(it) } ?: conv.last
-            Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menu = false })
-            ConvMenu(conv, store, Modifier.align(Alignment.BottomCenter),
+            WmSheet(onDismiss = { menu = false }) { close ->
+            ConvMenu(conv, store,
                 title = if (single != null) "Mail ${single!! + 1} od ${conv.messages.size} · ${conv.subject}" else conv.subject,
-                onClose = { menu = false },
+                onClose = { close {} },
                 onResult = { r ->
-                    menu = false
+                    close {
                     when (r) {
                         is MenuResult.Deleted -> store.deleteConv(conv.id) // zaslon se sam zatvori kad razgovora nema
                         is MenuResult.Moved, is MenuResult.Blocked, MenuResult.Unread -> {
@@ -171,40 +171,39 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                             back()
                         }
                     }
+                    }
                 },
                 extra = {
                     if (!shownMsg.mine) MenuItem(Icons.AutoMirrored.Outlined.Reply, "Odgovori: ${shownMsg.from.name}", wm.fg) {
-                        menu = false; push(Screen.Compose(conv.accountId, shownMsg.from.email, "Re: " + conv.subject))
+                        close { push(Screen.Compose(conv.accountId, shownMsg.from.email, "Re: " + conv.subject)) }
                     }
                     MenuItem(Icons.AutoMirrored.Outlined.Forward, "Proslijedi", wm.fg) {
-                        menu = false; push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, shownMsg.body))
+                        close { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, shownMsg.body)) }
                     }
                     MenuItem(Icons.Outlined.ContentCopy, "Kopiraj tekst maila", wm.fg) {
                         val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
                         cm?.setPrimaryClip(android.content.ClipData.newPlainText(conv.subject, shownMsg.body))
-                        menu = false
-                        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, "Tekst je kopiran", Toast.LENGTH_SHORT).show()
+                        close { if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, "Tekst je kopiran", Toast.LENGTH_SHORT).show() }
                     }
                 })
+            }
         }
 
         askFor?.let { p ->
-            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { askFor = null })
-            Column(
-                Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.popover).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Avatar(p.name, Color(p.color), 48.dp)
-                Text("Odgovoriti samo: ${p.name}?", color = wm.fg, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                Text("Otvara se novi razgovor samo s ovom osobom. Ostali sudionici ga neće vidjeti.", color = wm.dim, fontSize = 13.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Spacer(Modifier.height(4.dp))
-                PillButton("Novi razgovor samo s ovom osobom", modifier = Modifier.fillMaxWidth()) {
-                    askFor = null; push(Screen.Compose(conv.accountId, p.email, conv.subject))
-                }
-                PillButton("Odgovori svima u razgovoru", primary = false, modifier = Modifier.fillMaxWidth()) { askFor = null }
-                Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).clickable { askFor = null }, contentAlignment = Alignment.Center) {
-                    Text("Odustani", color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            WmSheet(onDismiss = { askFor = null }) { close ->
+                Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Avatar(p.name, Color(p.color), 48.dp)
+                    Text("Odgovoriti samo: ${p.name}?", color = wm.fg, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                    Text("Otvara se novi razgovor samo s ovom osobom. Ostali sudionici ga neće vidjeti.", color = wm.dim, fontSize = 13.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Spacer(Modifier.height(4.dp))
+                    PillButton("Novi razgovor samo s ovom osobom", modifier = Modifier.fillMaxWidth()) {
+                        close { push(Screen.Compose(conv.accountId, p.email, conv.subject)) }
+                    }
+                    PillButton("Odgovori svima u razgovoru", primary = false, modifier = Modifier.fillMaxWidth()) { close {} }
+                    Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).clickable { close {} }, contentAlignment = Alignment.Center) {
+                        Text("Odustani", color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

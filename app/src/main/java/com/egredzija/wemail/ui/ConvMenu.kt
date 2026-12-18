@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,7 +77,6 @@ sealed class MenuResult {
 fun ConvMenu(
     c: Conversation,
     store: Store,
-    modifier: Modifier = Modifier,
     title: String = c.subject,
     onClose: () -> Unit,
     onResult: (MenuResult) -> Unit,
@@ -85,15 +90,13 @@ fun ConvMenu(
     // Visina glavne stranice; podstranice (mape, blokiranje) ostaju iste visine pa izbornik ne skače.
     var mainH by remember { mutableStateOf(0) }
     // Malo svjetlija od pozadine aplikacije da se izbornik jasno odvoji.
-    val menuBg = if (wm.dark) mix(wm.card, Color.White, 0.06f) else wm.view
+    val menuBg = sheetBg(wm)
 
     Column(
-        modifier.padding(8.dp).fillMaxWidth()
+        Modifier.fillMaxWidth()
             .then(if (page != "main" && mainH > 0) Modifier.height(with(density) { mainH.toDp() }) else Modifier)
             .onSizeChanged { if (page == "main") mainH = it.height }
-            .clip(RoundedCornerShape(20.dp)).background(menuBg)
-            .border(1.dp, wm.border, RoundedCornerShape(20.dp))
-            .verticalScroll(rememberScrollState()).padding(8.dp)
+            .verticalScroll(rememberScrollState())
     ) {
         when (page) {
             "folders" -> {
@@ -195,6 +198,30 @@ fun ConvMenu(
                 }
             }
         }
+    }
+}
+
+/** Malo svjetlija od pozadine aplikacije da se izbornik jasno odvoji. */
+fun sheetBg(wm: WmColors): Color = if (wm.dark) mix(wm.card, Color.White, 0.06f) else wm.view
+
+/**
+ * Donja ploča kao u gWorku (Material3 ModalBottomSheet): klizi odozdo, ima ručku,
+ * povlačenjem prema dolje ili dodirom iznad nje se zatvara.
+ * [content] dobiva close(after): ploča se animirano spusti, pa se izvrši after.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WmSheet(onDismiss: () -> Unit, content: @Composable (close: (after: () -> Unit) -> Unit) -> Unit) {
+    val wm = LocalWm.current
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val close: (() -> Unit) -> Unit = { after -> scope.launch { state.hide() }.invokeOnCompletion { onDismiss(); after() } }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = state,
+        containerColor = sheetBg(wm), contentColor = wm.fg, scrimColor = Color(0x99000000),
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(wm.dim.copy(alpha = 0.6f))) }
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) { content(close) }
     }
 }
 

@@ -438,18 +438,20 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         // Izbornik na dugi pritisak
         val mc = menuFor?.let { id -> state.conversations.find { it.id == id } }
         if (mc != null) {
-            Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuFor = null })
-            ConvMenu(mc, store, Modifier.align(Alignment.BottomCenter),
-                onClose = { menuFor = null },
-                onResult = { r ->
-                    menuFor = null
-                    undo = when (r) {
-                        is MenuResult.Deleted -> deleteUndo(store, mc.id)
-                        is MenuResult.Moved -> Undo("Premješteno: ${FOLDERS.find { it.first == r.folder }?.second ?: r.folder}") { store.moveConv(mc.id, r.from) }
-                        is MenuResult.Blocked -> Undo("Blokiran: ${r.person.name}") { store.unblock(r.person.email) }
-                        MenuResult.Unread -> null
-                    }
-                })
+            WmSheet(onDismiss = { menuFor = null }) { close ->
+                ConvMenu(mc, store,
+                    onClose = { close {} },
+                    onResult = { r ->
+                        close {
+                            undo = when (r) {
+                                is MenuResult.Deleted -> deleteUndo(store, mc.id)
+                                is MenuResult.Moved -> Undo("Premješteno: ${FOLDERS.find { it.first == r.folder }?.second ?: r.folder}") { store.moveConv(mc.id, r.from) }
+                                is MenuResult.Blocked -> Undo("Blokiran: ${r.person.name}") { store.unblock(r.person.email) }
+                                MenuResult.Unread -> null
+                            }
+                        }
+                    })
+            }
         }
     }
 }
