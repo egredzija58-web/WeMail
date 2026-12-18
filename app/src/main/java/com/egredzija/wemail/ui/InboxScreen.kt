@@ -473,7 +473,9 @@ private fun MailRow(
     val sender = c.messages.lastOrNull { !it.mine }?.from ?: last.from
     val weight = if (c.unread) FontWeight.Bold else FontWeight.Normal
 
-    Box(Modifier.fillMaxWidth().padding(horizontal = if (rounded) 8.dp else 0.dp).clip(shape).background(Color(0xFFC01C28))) {
+    // Pročitani su malo uvučeni, da tamni rub liste ide neprekinuto od vrha do dna.
+    val sideInset = if (rounded) 8.dp else if (faded) 5.dp else 0.dp
+    Box(Modifier.fillMaxWidth().padding(horizontal = sideInset).clip(shape).background(Color(0xFFC01C28))) {
         Box(Modifier.matchParentSize()) {
             Box(
                 Modifier.align(Alignment.CenterEnd).width(88.dp).fillMaxHeight().clickable(onClickLabel = "Obriši", role = Role.Button, onClick = onDelete),
