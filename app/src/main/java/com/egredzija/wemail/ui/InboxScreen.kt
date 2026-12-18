@@ -292,10 +292,9 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 modifier = Modifier.fillMaxSize().nestedScroll(conn).offset { IntOffset(0, (pull * 0.6f).roundToInt()) },
                                 verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))
                             ) {
-                                item {
-                                    Text(if (folder == null || folder?.second == "inbox") "Najnovije" else title, color = wm.dim, fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
-                                }
+                                val newOnes = rest.filter { it.unread }
+                                val readOnes = rest.filter { !it.unread }
+                                val sections = listOf("new" to newOnes, "read" to readOnes).filter { it.second.isNotEmpty() }
                                 if (rest.isEmpty()) item {
                                     Text(
                                         if (folder != null && folder?.second !in listOf("inbox", "sent")) "Mapa je prazna. U testnoj verziji lažni mailovi stižu samo u Pristiglu poštu."
@@ -303,14 +302,20 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                         color = wm.dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp)
                                     )
                                 }
-                                items(rest, key = { it.id }) { c ->
-                                    MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id,
-                                        onSwipe = { open -> swipeOpen = if (open) c.id else null },
-                                        onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
-                                        onLong = { swipeOpen = null; menuFor = c.id },
-                                        onDelete = { deleted = store.deleteConv(c.id); swipeOpen = null },
-                                        onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
-                                        onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
+                                sections.forEach { (key, list) ->
+                                    item(key = "head_$key") {
+                                        Text(if (key == "new") "Novi · ${list.size}" else "Pročitani", color = if (key == "new") wm.accentText else wm.dim,
+                                            fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp))
+                                    }
+                                    items(list, key = { it.id }) { c ->
+                                        MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id,
+                                            onSwipe = { open -> swipeOpen = if (open) c.id else null },
+                                            onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
+                                            onLong = { swipeOpen = null; menuFor = c.id },
+                                            onDelete = { deleted = store.deleteConv(c.id); swipeOpen = null },
+                                            onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
+                                            onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
+                                    }
                                 }
                                 item { Spacer(Modifier.height(90.dp)) }
                             }
