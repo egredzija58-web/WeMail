@@ -89,6 +89,11 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     var chat by remember { mutableStateOf(state.settings.threadView != "full") }
     var askFor by remember { mutableStateOf<Person?>(null) }
     var single by remember { mutableStateOf<Int?>(null) }
+    // Odakle se skočilo preko citata, da Natrag vrati na mail na kojem si bio.
+    val jumps = remember { androidx.compose.runtime.mutableStateListOf<Int>() }
+    fun openSingle(i: Int) { jumps.clear(); single = i }
+    fun jumpTo(target: Int) { single?.let { jumps.add(it) }; single = target }
+    fun closeSingle() { single = jumps.removeLastOrNull() }
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var draft by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
@@ -99,7 +104,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             menu -> menu = false
             viewer != null -> viewer = null
             askFor != null -> askFor = null
-            else -> single = null
+            else -> closeSingle()
         }
     }
 
@@ -121,8 +126,9 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                         modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
                 itemsIndexed(conv.messages, key = { _, m -> m.id }) { i, m ->
-                    if (chat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { single = i }, onAtt = { a -> viewer = i to a })
-                    else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { single = i }, onAtt = { a -> viewer = i to a })
+                    if (chat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { openSingle(i) }, onAtt = { a -> viewer = i to a })
+                    else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { openSingle(i) }, onAtt = { a -> viewer = i to a },
+                        onQuote = quotedIndex(conv, i)?.let { t -> { openSingle(t) } })
                 }
             }
             Row(Modifier.fillMaxWidth().background(wm.header).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -142,9 +148,11 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         }
 
         single?.let { idx -> conv.messages.getOrNull(idx)?.let { m ->
-            SingleMail(conv, m, idx, onBack = { single = null }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> viewer = idx to a },
+            androidx.compose.runtime.key(idx) {
+            SingleMail(conv, m, idx, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> viewer = idx to a },
                 onReply = { push(Screen.Compose(conv.accountId, m.from.email, "Re: " + conv.subject)) },
                 onForward = { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, m.body)) })
+            }
         } }
 
         viewer?.let { (mi, ai) -> conv.messages.getOrNull(mi)?.let { m ->
@@ -314,7 +322,7 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
 }
 
 @Composable
-private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (Int) -> Unit) {
+private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (Int) -> Unit, onQuote: (() -> Unit)?) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(12.dp))
         .clickable(onClickLabel = "Otvori cijeli mail", onClick = onOpen)) {
@@ -332,7 +340,7 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
         Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(m.body, color = wm.fg, fontSize = 14.sp, lineHeight = 21.sp)
-            if (m.quote.isNotBlank()) Quote(m)
+            if (m.quote.isNotBlank()) Quote(m, onQuote)
         }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MediaGrid(m, 3, onAtt)
@@ -342,16 +350,35 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
 }
 
 @Composable
-private fun Quote(m: Message) {
+private fun Quote(m: Message, onClick: (() -> Unit)?) {
     val wm = LocalWm.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(mix(wm.card, wm.fg, 0.05f)).padding(10.dp)) {
-        Text("${m.quoteFrom} je napisao/la:", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Text(m.quote, color = wm.dim, fontSize = 13.sp, lineHeight = 19.sp)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(mix(wm.card, wm.fg, 0.05f))
+        .then(if (onClick != null) Modifier.clickable(onClickLabel = "Otvori mail koji je citiran", onClick = onClick) else Modifier)
+        .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("${m.quoteFrom} je napisao/la:", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(m.quote, color = wm.dim, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+        if (onClick != null) {
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
+/** Koji raniji mail u razgovoru je citiran u mailu [idx] (zadnji raniji s istim tekstom i pošiljateljem). */
+private fun quotedIndex(conv: Conversation, idx: Int): Int? {
+    val m = conv.messages.getOrNull(idx) ?: return null
+    if (m.quote.isBlank()) return null
+    val q = m.quote.trim().removeSuffix("…").trim()
+    val earlier = (idx - 1 downTo 0)
+    return earlier.firstOrNull { i -> val p = conv.messages[i]; p.from.name == m.quoteFrom && p.body.trim().startsWith(q.take(60)) }
+        ?: earlier.firstOrNull { i -> conv.messages[i].body.trim().startsWith(q.take(60)) }
+        ?: earlier.firstOrNull { i -> conv.messages[i].from.name == m.quoteFrom }
+}
+
 @Composable
-private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> Unit, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
+private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> Unit, onQuote: (() -> Unit)?, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxSize().background(wm.view).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
         HeaderBar(conv.subject, "Mail ${idx + 1} od ${conv.messages.size}", start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag na razgovor", onClick = onBack) },
@@ -368,7 +395,7 @@ private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> U
             }
             Text(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp)
             if (m.signature.isNotBlank()) Text(m.signature, color = wm.dim, fontSize = 14.sp, lineHeight = 21.sp)
-            if (m.quote.isNotBlank()) Quote(m)
+            if (m.quote.isNotBlank()) Quote(m, onQuote)
             MediaGrid(m, 2, onAtt)
             m.attachments.withIndex().filter { !isMedia(it.value) }.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
         }
