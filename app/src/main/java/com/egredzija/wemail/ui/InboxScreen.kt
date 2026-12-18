@@ -121,7 +121,7 @@ val SHADES: List<Pair<Long?, String>> = listOf(
 )
 
 private const val PULL_GO = 56f
-private const val TAB_ACTIVE_H = 44
+private const val TAB_ACTIVE_H = 42
 private const val TAB_PAD_BOTTOM = 8
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -237,13 +237,14 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             val tabs = listOf<Account?>(null) + accounts
             val activeIdx = tabs.indexOfFirst { it?.id == tab }.coerceAtLeast(0)
             val selColor = tabAcc?.let { wm.text(Color(it.color)) }
-            val inactiveBg = if (wm.dark) mix(wm.view, Color.White, 0.09f) else mix(wm.view, wm.fg, 0.07f)
+            val trayBg = if (wm.dark) mix(wm.view, Color.White, 0.07f) else mix(wm.view, wm.fg, 0.06f)
+            val lastIdx = tabs.size - 1
             Column(
-                Modifier.weight(1f).fillMaxWidth().drawWithContent {
+                Modifier.weight(1f).fillMaxWidth().background(trayBg).drawWithContent {
                     drawContent()
                     if (selColor != null) {
-                        val pad = 6.dp.toPx(); val gap = 4.dp.toPx(); val r = 14.dp.toPx(); val tr = 10.dp.toPx(); val sw = 1.5.dp.toPx()
-                        val L = pad + sw / 2; val R = size.width - pad - sw / 2; val T = 8.dp.toPx() + sw / 2
+                        val pad = 8.dp.toPx(); val gap = 2.dp.toPx(); val r = 14.dp.toPx(); val tr = 10.dp.toPx(); val sw = 1.5.dp.toPx()
+                        val L = pad + sw / 2; val R = size.width - pad - sw / 2; val T = 6.dp.toPx() + sw / 2
                         val B = size.height - (TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp.toPx()
                         val tb = B + TAB_ACTIVE_H.dp.toPx() - sw / 2
                         val n = tabs.size
@@ -262,8 +263,9 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                     }
                 }
             ) {
-                Box(Modifier.weight(1f).fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 8.dp)) {
-                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).background(wm.view)) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
+                        bottomStart = if (activeIdx == 0) 0.dp else 14.dp, bottomEnd = if (activeIdx == lastIdx) 0.dp else 14.dp)).background(wm.view)) {
                         if (pinned.isNotEmpty()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))) {
                                 Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -318,30 +320,30 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 }
                 // Kartice
                 Row(
-                    Modifier.fillMaxWidth().height((TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp).padding(start = 6.dp, end = 6.dp, bottom = TAB_PAD_BOTTOM.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Modifier.fillMaxWidth().height((TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp).padding(start = 8.dp, end = 8.dp, bottom = TAB_PAD_BOTTOM.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     tabs.forEachIndexed { i, acc ->
                         val on = i == activeIdx
                         val c = acc?.let { Color(it.color) } ?: wm.accent
                         val n = unreadOf(acc?.id)
                         Box(
-                            Modifier.weight(1f).padding(top = if (on) 0.dp else 4.dp).height(if (on) TAB_ACTIVE_H.dp else 36.dp)
-                                .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
-                                .background(if (on) wm.view else inactiveBg)
+                            Modifier.weight(1f).padding(top = if (on) 0.dp else 3.dp).height(if (on) TAB_ACTIVE_H.dp else 36.dp)
+                                .clip(if (on) RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp) else RoundedCornerShape(10.dp))
+                                .background(if (on) wm.view else Color.Transparent)
                                 .clickable(role = Role.Tab) { tab = acc?.id; folder = null },
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                                if (acc == null) Icon(Icons.Outlined.Inbox, null, tint = if (on) wm.text(c) else wm.fg, modifier = Modifier.size(16.dp))
+                                if (acc == null) Icon(Icons.Outlined.Inbox, null, tint = if (on) wm.text(c) else wm.dim, modifier = Modifier.size(16.dp))
                                 else SolidBadge(acc.name, c, 18.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text(acc?.name ?: state.settings.allTabName, color = if (on) wm.text(c) else wm.fg, fontSize = 13.sp,
-                                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(acc?.name ?: state.settings.allTabName, color = if (on) wm.text(c) else wm.dim, fontSize = 13.sp,
+                                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (n > 0 && !on) {
                                 Box(
-                                    Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 4.dp).height(16.dp).widthIn(min = 16.dp)
+                                    Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 6.dp).height(15.dp).widthIn(min = 15.dp)
                                         .clip(RoundedCornerShape(8.dp)).background(fit(c, Color.White, Color.Black)).padding(horizontal = 4.dp),
                                     contentAlignment = Alignment.Center
                                 ) { Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
@@ -450,10 +452,12 @@ private fun MailRow(
     val weight = if (c.unread) FontWeight.Bold else FontWeight.Normal
 
     Box(Modifier.fillMaxWidth().padding(horizontal = if (rounded) 8.dp else 0.dp).clip(shape).background(Color(0xFFC01C28))) {
-        Box(
-            Modifier.align(Alignment.CenterEnd).width(88.dp).fillMaxHeight().clickable(onClickLabel = "Obriši", role = Role.Button, onClick = onDelete),
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Outlined.Delete, "Obriši razgovor ${c.subject}", tint = Color.White, modifier = Modifier.size(24.dp)) }
+        Box(Modifier.matchParentSize()) {
+            Box(
+                Modifier.align(Alignment.CenterEnd).width(88.dp).fillMaxHeight().clickable(onClickLabel = "Obriši", role = Role.Button, onClick = onDelete),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Outlined.Delete, "Obriši razgovor ${c.subject}", tint = Color.White, modifier = Modifier.size(24.dp)) }
+        }
         Box(
             Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.fillMaxWidth().clip(shape).background(bg)
                 .then(
@@ -555,7 +559,7 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
     var moved by remember { mutableStateOf<Offset?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wPx = with(density) { maxWidth.toPx() }; val hPx = with(density) { maxHeight.toPx() }
-        val fw = with(density) { 148.dp.toPx() }; val fh = with(density) { 56.dp.toPx() }
+        val fw = with(density) { 120.dp.toPx() }; val fh = with(density) { 44.dp.toPx() }
         val margin = with(density) { 12.dp.toPx() }
         val defY = hPx - with(density) { (TAB_ACTIVE_H + TAB_PAD_BOTTOM + 14).dp.toPx() } - fh
         val defX = if (moveLeft) margin else wPx - margin - fw
@@ -563,7 +567,7 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
         AnimatedVisibility(!hidden, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f),
             modifier = Modifier.offset { IntOffset(pos.x.roundToInt(), pos.y.roundToInt()) }) {
             Row(
-                Modifier.size(148.dp, 56.dp).clip(RoundedCornerShape(18.dp)).background(wm.accentFill)
+                Modifier.size(120.dp, 44.dp).clip(RoundedCornerShape(14.dp)).background(wm.accentFill)
                     .pointerInput(Unit) {
                         detectDragGestures { change, drag ->
                             change.consume()
@@ -577,9 +581,9 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
                     .clickable(onClickLabel = "Novi mail", role = Role.Button, onClick = onClick),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Outlined.Edit, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Novi mail", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Icon(Icons.Outlined.Edit, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Novi mail", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
     }

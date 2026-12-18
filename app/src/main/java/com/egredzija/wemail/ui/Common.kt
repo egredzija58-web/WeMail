@@ -173,11 +173,11 @@ fun IconBtn(icon: ImageVector, label: String, tint: Color = LocalWm.current.fg, 
 fun HeaderBar(title: String, subtitle: String? = null, subtitleColor: Color? = null, start: @Composable RowScope.() -> Unit = {}, end: @Composable RowScope.() -> Unit = {}) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxWidth().background(wm.header)) {
-        Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp)) {
+        Box(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 4.dp)) {
             Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, content = start)
             Column(Modifier.align(Alignment.Center).padding(horizontal = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(title, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                if (subtitle != null) Text(subtitle, color = subtitleColor ?: wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(title, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                if (subtitle != null) Text(subtitle, color = subtitleColor ?: wm.dim, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = end)
         }
