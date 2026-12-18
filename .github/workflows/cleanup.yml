@@ -1,0 +1,26 @@
+name: Clean up old releases
+
+# Ostavlja samo dva najnovija izdanja (i njihove oznake). Build APK radi isto nakon svakog builda.
+on:
+  push:
+    branches: [main, 'wemail-*']
+    paths:
+      - '.github/workflows/cleanup.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep only the two newest releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release list -R "${{ github.repository }}" --limit 200 --json tagName \
+            --jq 'sort_by(.tagName | capture("build\\.(?<n>[0-9]+)").n | tonumber) | reverse | .[2:] | .[].tagName' |
+          while read -r tag; do
+            echo "Brišem $tag"
+            gh release delete "$tag" -R "${{ github.repository }}" --yes --cleanup-tag
+          done

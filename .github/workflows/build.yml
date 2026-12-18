@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: [main, 'wemail-*']
+    paths-ignore:
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -60,3 +62,13 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git add . && git commit -q -m "APK ${{ steps.ver.outputs.name }} build ${{ github.run_number }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk
+
+      - name: Keep only the two newest releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release list -R "${{ github.repository }}" --limit 200 --json tagName \
+            --jq 'sort_by(.tagName | capture("build\\.(?<n>[0-9]+)").n | tonumber) | reverse | .[2:] | .[].tagName' |
+          while read -r tag; do
+            gh release delete "$tag" -R "${{ github.repository }}" --yes --cleanup-tag
+          done
