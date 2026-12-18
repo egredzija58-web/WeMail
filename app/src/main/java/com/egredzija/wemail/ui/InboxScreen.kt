@@ -145,6 +145,14 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     val accById = accounts.associateBy { it.id }
 
     LaunchedEffect(deleted) { if (deleted != null) { delay(4000); deleted = null } }
+    androidx.activity.compose.BackHandler(enabled = drawer || menuFor != null || swipeOpen != null || folder != null) {
+        when {
+            menuFor != null -> menuFor = null
+            drawer -> drawer = false
+            swipeOpen != null -> swipeOpen = null
+            else -> folder = null
+        }
+    }
 
     // Što se prikazuje
     val inTab = state.conversations.filter { tab == null || it.accountId == tab }

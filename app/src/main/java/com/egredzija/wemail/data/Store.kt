@@ -92,7 +92,11 @@ class Store(context: Context) {
         update { s -> s.copy(conversations = listOf(conv) + s.conversations) }
     }
 
-    fun markRead(id: String) = updateConv(id) { it.copy(unread = false) }
+    /** Otvoreni razgovor postaje pročitan i ide na vrh pročitanih (zadnji pročitani je prvi). */
+    fun markRead(id: String) = update { s ->
+        val c = s.conversations.find { it.id == id } ?: return@update s
+        s.copy(conversations = listOf(c.copy(unread = false)) + s.conversations.filter { it.id != id })
+    }
 
     fun settings(f: (Settings) -> Settings) = update { s -> s.copy(settings = f(s.settings)) }
 

@@ -88,7 +88,14 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     var single by remember { mutableStateOf<Int?>(null) }
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var draft by remember { mutableStateOf("") }
-    val people = conv.participants.size + (conv.messages.firstOrNull()?.to?.size ?: 0)
+    // Natrag (tipka ili gesta s ruba) zatvara korak po korak: prilog, pitanje, cijeli mail, pa tek onda razgovor.
+    androidx.activity.compose.BackHandler(enabled = viewer != null || askFor != null || single != null) {
+        when {
+            viewer != null -> viewer = null
+            askFor != null -> askFor = null
+            else -> single = null
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(wm.view)) {
         Column(Modifier.fillMaxSize().imePadding()) {
