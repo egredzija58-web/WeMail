@@ -1,0 +1,136 @@
+/* Boje VVall-e aplikacija – izvor: VVall-e_play 1.5.0.
+   Zadana tema: orange_egro (:root). Druga tema: <html data-theme="egro_green">.
+   Boje stanja, tipki, kockica i oznaka iste su u obje teme. */
+
+:root {
+  --vv-bg: #18191c;                /* pozadina prozora */
+  --vv-bg2: #121315;               /* tamnija pozadina (trake, kartice panela) */
+  --vv-surface: #24262a;           /* površina tipki i polja */
+  --vv-hover: #2e3135;             /* površina pod mišem */
+  --vv-border: #34373d;            /* obrub tipki i polja */
+  --vv-fg: #e7e2dc;                /* tekst */
+  --vv-dim: #9b958e;               /* prigušeni tekst (opisi) */
+  --vv-accent: #bc5a34;            /* naglasak – narančasta (SPREMI, odabrano, kvačice) */
+  --vv-accent-hi: #cd6c45;         /* naglasak – svjetliji (hover) */
+  --vv-accent-lo: #934428;         /* naglasak – tamniji (pritisnuto, obrub uključenog) */
+  --vv-accent-fg: #fff6ee;         /* tekst na naglasku */
+  --vv-popover: #1f2124;           /* iskačući prozori i izbornici */
+  --vv-tooltip-bg: #0c0d0e;        /* oblačić s opisom */
+  --vv-btn-active: #1d1f22;        /* pritisnuta tipka */
+  --vv-switch-off: #3a3d42;        /* isključen prekidač */
+  --vv-trough: #34373c;            /* staza klizača */
+  --vv-progress-trough: #2c2f33;   /* staza trake napretka */
+  --vv-layer-1: #bc5a34;           /* boja layera 1 */
+  --vv-layer-2: #84352c;           /* boja layera 2 */
+  --vv-layer-3: #c27a52;           /* boja layera 3 */
+
+  /* --- PROGRAM / PREVIEW i stanja (iste u svim temama) --- */
+  --vv-pgm: #e5322d;               /* PROGRAM – crveni okvir, klip koji svira */
+  --vv-pvw: #26a269;               /* PREVIEW – zeleni okvir, spremno */
+  --vv-paused: #f6d32d;            /* pauzirano, odabir, ručke za uređivanje (žuta) */
+  --vv-paused-hi: #ffe666;         /* žuta pod mišem */
+  --vv-multi-select: #3daee9;      /* višestruki odabir kockica */
+  --vv-now-flash: #33d17a;         /* bljesak »sada svira« / signal u redu */
+  --vv-ok-text: #57e389;           /* tekst »uključeno / u redu« (FPS, FADE, CONTROL) */
+  --vv-warn: #e5a50a;              /* upozorenje – nespremljene promjene */
+  --vv-error-text: #ff6b6b;        /* tekst greške (pogrešna šifra, greška u logu) */
+  --vv-critical: #ff3b3b;          /* kritično / zaustavi sve */
+  --vv-vv-orange: #bc5a34;         /* narančasta aplikacije (i za ručno crtane dijelove) */
+  --vv-vv-orange-hi: #cd6c45;      /* narančasta – svjetlija */
+  --vv-vv-orange-fg: #fff6ee;      /* tekst na narančastoj */
+  --vv-brand-orange: #e95420;      /* obrub logo prozora (boja slova V u logu) */
+
+  /* --- Tipke u boji (prozor izlaza, potvrde) --- */
+  --vv-green: #26a269;             /* zelena tipka (SPREMI u izlazu, uključeno) */
+  --vv-green-hover: #2ec27e;       /* zelena – hover */
+  --vv-green-pressed: #1f8a58;     /* zelena – pritisnuto */
+  --vv-yellow: #f6d32d;            /* žuta tipka (ODUSTANI), tekst #000000 */
+  --vv-yellow-hover: #f8e45c;      /* žuta – hover */
+  --vv-yellow-pressed: #e5a50a;    /* žuta – pritisnuto */
+  --vv-red: #e01b24;               /* crvena tipka (ZATVORI), crveni obrub prozorčića, lokot */
+  --vv-red-hover: #f02d36;         /* crvena – hover */
+  --vv-red-pressed: #c01c28;       /* crvena – pritisnuto */
+  --vv-destructive: #c01c28;       /* UKLONI / obriši (destructive-action) */
+  --vv-destructive-pressed: #a51d2d; /* destructive – pritisnuto */
+  --vv-red-disabled: #4a2427;      /* crvena – onemogućena */
+  --vv-off-bg: #2b2f38;            /* onemogućena / siva tipka */
+  --vv-off-fg: #6b7079;            /* tekst onemogućene tipke */
+  --vv-rec-on: #d42b22;            /* REC – snima */
+  --vv-rec-count: #c46a0c;         /* REC – odbrojavanje */
+  --vv-header-btn: #3a3c41;        /* tipke u gornjoj traci (REC, lokot, snimka) */
+  --vv-header-btn-hover: #4a4d53;  /* tipke gornje trake – hover */
+
+  /* --- Kockice klipova, layeri, multiview --- */
+  --vv-tile-bg: #000000;           /* pozadina kockice */
+  --vv-tile-empty-bg: #0d0f12;     /* prazna kockica */
+  --vv-tile-border: #2b2f38;       /* obrub kockice / okvir monitora */
+  --vv-tile-border-hover: #5b6270; /* obrub pod mišem */
+  --vv-tile-title: #262a31;        /* naslovni rub kockice, tipke layera */
+  --vv-tile-title-hover: #343943;  /* naslovni rub – hover */
+  --vv-tile-title-empty: #15171b;  /* naslovni rub prazne kockice, staza klizača kockica */
+  --vv-tile-num: #d8dbe0;          /* broj klipa (tekst #000000) */
+  --vv-tile-num-empty: #3a3f48;    /* broj prazne kockice */
+  --vv-tile-drag: #1b1e23;         /* povlačenje / tamna tipka */
+  --vv-tile-noimg-top: #1d2633;    /* kockica bez sličice – gradijent gore */
+  --vv-tile-noimg-bottom: #12161d; /* kockica bez sličice – gradijent dolje */
+  --vv-scroll-handle: #2e3135;     /* ručka klizača kockica (hover: obrub #bc5a34) */
+  --vv-mv-area: #0b0c0e;           /* pozadina multiviewa */
+  --vv-btn-hover-dark: #3a404a;    /* hover tamnih tipki (stupci, blackout, kartice OUTPUT) */
+  --vv-checker-a: #5a5a5a;         /* šahovnica prozirnosti – svijetlo polje */
+  --vv-checker-b: #3c3c3c;         /* šahovnica prozirnosti – tamno polje */
+  --vv-screen-edge: #3d9bff;       /* rubovi ekrana u odzumiranom previewu */
+
+  /* --- Boje oznaka (kockice, projekti, ekrani) – paleta za odabir --- */
+  --vv-tag-none: #5e5c64;          /* bez boje */
+  --vv-tag-red: #e01b24;           /* crvena (tekst #ffffff) */
+  --vv-tag-orange: #ff7800;        /* narančasta (tekst #1a1000) */
+  --vv-tag-yellow: #f6d32d;        /* žuta (tekst #1a1600) */
+  --vv-tag-green: #33d17a;         /* zelena (tekst #04210f) */
+  --vv-tag-cyan: #33c7de;          /* cijan (tekst #031c21) */
+  --vv-tag-blue: #3584e4;          /* plava (tekst #ffffff) */
+  --vv-tag-purple: #c061cb;        /* ljubičasta (tekst #ffffff) */
+  --vv-tag-pink: #ff4fa3;          /* roza (tekst #ffffff) */
+  --vv-screen-orange: #e66100;     /* ekrani / izlazi – tamnija narančasta (OUTPUT, mozaik) */
+
+  /* --- Pokretanje, prezentacija, Stream Deck, log --- */
+  --vv-startup-veil: #0e0f11;      /* pozadina iza loga i odabira projekta */
+  --vv-startup-box: #1a1b1e;       /* prozor odabira projekta */
+  --vv-presenter-panel: #1c1e23;   /* prezentacija – panel */
+  --vv-presenter-fg: #f2f2f2;      /* prezentacija – tekst */
+  --vv-presenter-dim: #8f949c;     /* prezentacija – prigušeno */
+  --vv-presenter-next: #3d79b8;    /* prezentacija – sljedeći slajd */
+  --vv-presenter-notes: #5fb998;   /* prezentacija – bilješke */
+  --vv-deck-accent: #f05a28;       /* Stream Deck – naglasak */
+  --vv-deck-empty: #0c0c0d;        /* Stream Deck – prazna tipka */
+  --vv-log-debug: #7d8590;         /* log – debug */
+  --vv-log-info: #d6d9de;          /* log – info */
+  --vv-log-warning: #f0b429;       /* log – upozorenje */
+  --vv-log-error: #ff6b6b;         /* log – greška */
+  --vv-log-critical: #ff3b3b;      /* log – kritično */
+}
+
+[data-theme="egro_green"] {
+  --vv-bg: #0f1011;
+  --vv-bg2: #09090a;
+  --vv-surface: #17181a;
+  --vv-hover: #202224;
+  --vv-border: #26292b;
+  --vv-fg: #e2e6e1;
+  --vv-dim: #8a918b;
+  --vv-accent: #1d6b3c;
+  --vv-accent-hi: #27864d;
+  --vv-accent-lo: #134a29;
+  --vv-accent-fg: #effaf2;
+  --vv-popover: #141517;
+  --vv-tooltip-bg: #070708;
+  --vv-btn-active: #111213;
+  --vv-switch-off: #2a2d30;
+  --vv-trough: #25282b;
+  --vv-progress-trough: #1e2023;
+  --vv-layer-1: #1d6b3c;
+  --vv-layer-2: #2d5a45;
+  --vv-layer-3: #4e8f5e;
+  --vv-vv-orange: #1d6b3c;      /* u zelenoj temi naglasci aplikacije postaju zeleni */
+  --vv-vv-orange-hi: #27864d;
+  --vv-vv-orange-fg: #effaf2;
+}

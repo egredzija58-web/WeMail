@@ -73,7 +73,8 @@ data class Conversation(
     val participants: List<Person> get() = messages.map { it.from }.distinctBy { it.email }
 }
 
-enum class ThemeFamily { ADWAITA, YARU }
+/** VVall-e teme: orange_egro (zadana) i egro_green, svaka u tamnoj i svijetloj verziji. */
+enum class ThemeFamily(val label: String) { ORANGE_EGRO("orange_egro"), EGRO_GREEN("egro_green") }
 enum class ThemeMode(val label: String) { SYSTEM("Sustav"), LIGHT("Svijetla"), DARK("Tamna") }
 
 data class ListLook(
@@ -85,7 +86,7 @@ data class ListLook(
 )
 
 data class Settings(
-    val family: ThemeFamily = ThemeFamily.ADWAITA,
+    val family: ThemeFamily = ThemeFamily.ORANGE_EGRO,
     val mode: ThemeMode = ThemeMode.SYSTEM,
     val accent: String = "auto",
     val list: ListLook = ListLook(),
@@ -100,6 +101,7 @@ data class Settings(
 
 const val MAX_ACCOUNTS = 3
 
+/** Boje računa i kartica: VVall-e paleta oznaka. */
 val ACCOUNT_COLORS = listOf(
-    0xFFE62D42, 0xFF2190A4, 0xFF3A944A, 0xFFC88800, 0xFFED5B00, 0xFF3584E4, 0xFFD56199, 0xFF9141AC, 0xFF6F8396
+    0xFFFF7800, 0xFF3584E4, 0xFF33D17A, 0xFFE01B24, 0xFF33C7DE, 0xFFC061CB, 0xFFF6D32D, 0xFFFF4FA3, 0xFF5E5C64
 )

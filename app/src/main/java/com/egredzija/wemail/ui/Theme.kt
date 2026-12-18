@@ -13,7 +13,7 @@ import com.egredzija.wemail.data.Settings
 import com.egredzija.wemail.data.ThemeFamily
 import com.egredzija.wemail.data.ThemeMode
 
-/** Boje svijetle i tamne teme iz Adwaite (GNOME) i Yarua (Ubuntu). */
+/** Boje teme. Izvor: VVall-e paleta (orange_egro, egro_green); svijetle verzije izvedene iz istih tonova. */
 data class WmColors(
     val dark: Boolean,
     val bg: Color, val view: Color, val header: Color, val card: Color,
@@ -24,14 +24,16 @@ data class WmColors(
     fun text(c: Color, base: Color = view) = fit(c, base, if (dark) Color.White else Color.Black)
 }
 
-val ACCENTS_ADWAITA = listOf(
-    "blue" to 0xFF3584E4, "teal" to 0xFF2190A4, "green" to 0xFF3A944A, "yellow" to 0xFFC88800, "orange" to 0xFFED5B00,
-    "red" to 0xFFE62D42, "pink" to 0xFFD56199, "purple" to 0xFF9141AC, "slate" to 0xFF6F8396
+/** VVall-e paleta oznaka; koristi se za boju isticanja, račune i sjenčanje. */
+val VV_TAGS = listOf(
+    "orange" to 0xFFFF7800, "red" to 0xFFE01B24, "yellow" to 0xFFF6D32D, "green" to 0xFF33D17A,
+    "cyan" to 0xFF33C7DE, "blue" to 0xFF3584E4, "purple" to 0xFFC061CB, "pink" to 0xFFFF4FA3
 )
-val ACCENTS_YARU = listOf(
-    "ubuntu" to 0xFFE95420, "bark" to 0xFF787859, "sage" to 0xFF657B69, "olive" to 0xFF4B8501, "viridian" to 0xFF03875B,
-    "prussian" to 0xFF308280, "ublue" to 0xFF0073E5, "upurple" to 0xFF7764D8, "magenta" to 0xFFB34CB3, "ured" to 0xFFDA3450
-)
+
+private fun themeAccent(f: ThemeFamily) = if (f == ThemeFamily.EGRO_GREEN) 0xFF1D6B3C else 0xFFBC5A34
+
+/** Prva je zadana boja teme, zatim boje oznaka. */
+fun accentsFor(f: ThemeFamily) = listOf("auto" to themeAccent(f)) + VV_TAGS
 
 fun mix(a: Color, b: Color, k: Float) = Color(
     a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k, 1f
@@ -50,24 +52,23 @@ fun fit(c: Color, bg: Color, to: Color): Color {
     return o
 }
 
-fun accentsFor(f: ThemeFamily) = if (f == ThemeFamily.YARU) ACCENTS_YARU else ACCENTS_ADWAITA
 
 fun wmColors(s: Settings, systemDark: Boolean): WmColors {
     val dark = when (s.mode) { ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-    val y = s.family == ThemeFamily.YARU
+    val green = s.family == ThemeFamily.EGRO_GREEN
     val set = accentsFor(s.family)
     val a = Color(set.find { it.first == s.accent }?.second ?: set.first().second)
-    fun c(v: Long) = Color(v)
-    val base = if (y) {
-        if (dark) listOf(0xFF2C2C2C, 0xFF262626, 0xFF303030, 0xFF383838, 0xFFF7F7F7, 0xFFABABAB, 0xFF444444)
-        else listOf(0xFFFAFAFA, 0xFFFFFFFF, 0xFFEBEBEB, 0xFFFFFFFF, 0xFF3D3D3D, 0xFF6B6B6B, 0xFFD9D9D9)
+    // bg (podloga postavki), view (lista), header (trake), card (kartice, izbornici), fg, dim, border
+    val base = if (green) {
+        if (dark) listOf(0xFF09090A, 0xFF0F1011, 0xFF17181A, 0xFF17181A, 0xFFE2E6E1, 0xFF8A918B, 0xFF26292B)
+        else listOf(0xFFECEFEC, 0xFFF7F9F7, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF1F2421, 0xFF5F6862, 0xFFD3DAD5)
     } else {
-        if (dark) listOf(0xFF222226, 0xFF1D1D20, 0xFF2E2E32, 0xFF363639, 0xFFFFFFFF, 0xFFA3A3A6, 0xFF3D3D41)
-        else listOf(0xFFFAFAFB, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF333336, 0xFF6E6E73, 0xFFE1E1E4)
-    }.map(::c)
+        if (dark) listOf(0xFF121315, 0xFF18191C, 0xFF24262A, 0xFF24262A, 0xFFE7E2DC, 0xFF9B958E, 0xFF34373D)
+        else listOf(0xFFF1EDE8, 0xFFFAF7F3, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF2A2622, 0xFF6D665F, 0xFFDDD6CE)
+    }.map { Color(it) }
     return WmColors(
         dark, base[0], base[1], base[2], base[3], base[4], base[5], base[6],
-        a, fit(a, Color.White, Color.Black), fit(a, base[1], if (dark) Color.White else Color.Black)
+        a, fit(a, Color(0xFFFFF6EE), Color.Black), fit(a, base[1], if (dark) Color.White else Color.Black)
     )
 }
 

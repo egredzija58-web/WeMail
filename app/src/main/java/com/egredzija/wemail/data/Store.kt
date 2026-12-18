@@ -171,7 +171,7 @@ class Store(context: Context) {
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
 
     private fun decSettings(o: JSONObject) = Settings(
-        runCatching { ThemeFamily.valueOf(o.getString("family")) }.getOrDefault(ThemeFamily.ADWAITA),
+        runCatching { ThemeFamily.valueOf(o.getString("family")) }.getOrDefault(ThemeFamily.ORANGE_EGRO),
         runCatching { ThemeMode.valueOf(o.getString("mode")) }.getOrDefault(ThemeMode.SYSTEM),
         o.optString("accent", "auto"),
         ListLook(o.optString("lStyle", "standard"), o.optString("lGap", "none"), o.optString("lDiv", "line"),

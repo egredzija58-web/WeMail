@@ -1,0 +1,107 @@
+/* Boje VVall-e aplikacija za GTK – izvor: VVall-e_play 1.5.0. Zadana tema orange_egro.
+   Uključi: @import url("vvalle_boje_gtk.css"); pa koristi npr. @vv_accent */
+
+@define-color vv_bg #18191c;            /* pozadina prozora */
+@define-color vv_bg2 #121315;           /* tamnija pozadina (trake, kartice panela) */
+@define-color vv_surface #24262a;       /* površina tipki i polja */
+@define-color vv_hover #2e3135;         /* površina pod mišem */
+@define-color vv_border #34373d;        /* obrub tipki i polja */
+@define-color vv_fg #e7e2dc;            /* tekst */
+@define-color vv_dim #9b958e;           /* prigušeni tekst (opisi) */
+@define-color vv_accent #bc5a34;        /* naglasak – narančasta (SPREMI, odabrano, kvačice) */
+@define-color vv_accent_hi #cd6c45;     /* naglasak – svjetliji (hover) */
+@define-color vv_accent_lo #934428;     /* naglasak – tamniji (pritisnuto, obrub uključenog) */
+@define-color vv_accent_fg #fff6ee;     /* tekst na naglasku */
+@define-color vv_popover #1f2124;       /* iskačući prozori i izbornici */
+@define-color vv_tooltip_bg #0c0d0e;    /* oblačić s opisom */
+@define-color vv_btn_active #1d1f22;    /* pritisnuta tipka */
+@define-color vv_switch_off #3a3d42;    /* isključen prekidač */
+@define-color vv_trough #34373c;        /* staza klizača */
+@define-color vv_progress_trough #2c2f33;/* staza trake napretka */
+@define-color vv_layer_1 #bc5a34;       /* boja layera 1 */
+@define-color vv_layer_2 #84352c;       /* boja layera 2 */
+@define-color vv_layer_3 #c27a52;       /* boja layera 3 */
+
+/* --- PROGRAM / PREVIEW i stanja (iste u svim temama) --- */
+@define-color vv_pgm #e5322d;           /* PROGRAM – crveni okvir, klip koji svira */
+@define-color vv_pvw #26a269;           /* PREVIEW – zeleni okvir, spremno */
+@define-color vv_paused #f6d32d;        /* pauzirano, odabir, ručke za uređivanje (žuta) */
+@define-color vv_paused_hi #ffe666;     /* žuta pod mišem */
+@define-color vv_multi_select #3daee9;  /* višestruki odabir kockica */
+@define-color vv_now_flash #33d17a;     /* bljesak »sada svira« / signal u redu */
+@define-color vv_ok_text #57e389;       /* tekst »uključeno / u redu« (FPS, FADE, CONTROL) */
+@define-color vv_warn #e5a50a;          /* upozorenje – nespremljene promjene */
+@define-color vv_error_text #ff6b6b;    /* tekst greške (pogrešna šifra, greška u logu) */
+@define-color vv_critical #ff3b3b;      /* kritično / zaustavi sve */
+@define-color vv_vv_orange #bc5a34;     /* narančasta aplikacije (i za ručno crtane dijelove) */
+@define-color vv_vv_orange_hi #cd6c45;  /* narančasta – svjetlija */
+@define-color vv_vv_orange_fg #fff6ee;  /* tekst na narančastoj */
+@define-color vv_brand_orange #e95420;  /* obrub logo prozora (boja slova V u logu) */
+
+/* --- Tipke u boji (prozor izlaza, potvrde) --- */
+@define-color vv_green #26a269;         /* zelena tipka (SPREMI u izlazu, uključeno) */
+@define-color vv_green_hover #2ec27e;   /* zelena – hover */
+@define-color vv_green_pressed #1f8a58; /* zelena – pritisnuto */
+@define-color vv_yellow #f6d32d;        /* žuta tipka (ODUSTANI), tekst #000000 */
+@define-color vv_yellow_hover #f8e45c;  /* žuta – hover */
+@define-color vv_yellow_pressed #e5a50a;/* žuta – pritisnuto */
+@define-color vv_red #e01b24;           /* crvena tipka (ZATVORI), crveni obrub prozorčića, lokot */
+@define-color vv_red_hover #f02d36;     /* crvena – hover */
+@define-color vv_red_pressed #c01c28;   /* crvena – pritisnuto */
+@define-color vv_destructive #c01c28;   /* UKLONI / obriši (destructive-action) */
+@define-color vv_destructive_pressed #a51d2d;/* destructive – pritisnuto */
+@define-color vv_red_disabled #4a2427;  /* crvena – onemogućena */
+@define-color vv_off_bg #2b2f38;        /* onemogućena / siva tipka */
+@define-color vv_off_fg #6b7079;        /* tekst onemogućene tipke */
+@define-color vv_rec_on #d42b22;        /* REC – snima */
+@define-color vv_rec_count #c46a0c;     /* REC – odbrojavanje */
+@define-color vv_header_btn #3a3c41;    /* tipke u gornjoj traci (REC, lokot, snimka) */
+@define-color vv_header_btn_hover #4a4d53;/* tipke gornje trake – hover */
+
+/* --- Kockice klipova, layeri, multiview --- */
+@define-color vv_tile_bg #000000;       /* pozadina kockice */
+@define-color vv_tile_empty_bg #0d0f12; /* prazna kockica */
+@define-color vv_tile_border #2b2f38;   /* obrub kockice / okvir monitora */
+@define-color vv_tile_border_hover #5b6270;/* obrub pod mišem */
+@define-color vv_tile_title #262a31;    /* naslovni rub kockice, tipke layera */
+@define-color vv_tile_title_hover #343943;/* naslovni rub – hover */
+@define-color vv_tile_title_empty #15171b;/* naslovni rub prazne kockice, staza klizača kockica */
+@define-color vv_tile_num #d8dbe0;      /* broj klipa (tekst #000000) */
+@define-color vv_tile_num_empty #3a3f48;/* broj prazne kockice */
+@define-color vv_tile_drag #1b1e23;     /* povlačenje / tamna tipka */
+@define-color vv_tile_noimg_top #1d2633;/* kockica bez sličice – gradijent gore */
+@define-color vv_tile_noimg_bottom #12161d;/* kockica bez sličice – gradijent dolje */
+@define-color vv_scroll_handle #2e3135; /* ručka klizača kockica (hover: obrub #bc5a34) */
+@define-color vv_mv_area #0b0c0e;       /* pozadina multiviewa */
+@define-color vv_btn_hover_dark #3a404a;/* hover tamnih tipki (stupci, blackout, kartice OUTPUT) */
+@define-color vv_checker_a #5a5a5a;     /* šahovnica prozirnosti – svijetlo polje */
+@define-color vv_checker_b #3c3c3c;     /* šahovnica prozirnosti – tamno polje */
+@define-color vv_screen_edge #3d9bff;   /* rubovi ekrana u odzumiranom previewu */
+
+/* --- Boje oznaka (kockice, projekti, ekrani) – paleta za odabir --- */
+@define-color vv_tag_none #5e5c64;      /* bez boje */
+@define-color vv_tag_red #e01b24;       /* crvena (tekst #ffffff) */
+@define-color vv_tag_orange #ff7800;    /* narančasta (tekst #1a1000) */
+@define-color vv_tag_yellow #f6d32d;    /* žuta (tekst #1a1600) */
+@define-color vv_tag_green #33d17a;     /* zelena (tekst #04210f) */
+@define-color vv_tag_cyan #33c7de;      /* cijan (tekst #031c21) */
+@define-color vv_tag_blue #3584e4;      /* plava (tekst #ffffff) */
+@define-color vv_tag_purple #c061cb;    /* ljubičasta (tekst #ffffff) */
+@define-color vv_tag_pink #ff4fa3;      /* roza (tekst #ffffff) */
+@define-color vv_screen_orange #e66100; /* ekrani / izlazi – tamnija narančasta (OUTPUT, mozaik) */
+
+/* --- Pokretanje, prezentacija, Stream Deck, log --- */
+@define-color vv_startup_veil #0e0f11;  /* pozadina iza loga i odabira projekta */
+@define-color vv_startup_box #1a1b1e;   /* prozor odabira projekta */
+@define-color vv_presenter_panel #1c1e23;/* prezentacija – panel */
+@define-color vv_presenter_fg #f2f2f2;  /* prezentacija – tekst */
+@define-color vv_presenter_dim #8f949c; /* prezentacija – prigušeno */
+@define-color vv_presenter_next #3d79b8;/* prezentacija – sljedeći slajd */
+@define-color vv_presenter_notes #5fb998;/* prezentacija – bilješke */
+@define-color vv_deck_accent #f05a28;   /* Stream Deck – naglasak */
+@define-color vv_deck_empty #0c0c0d;    /* Stream Deck – prazna tipka */
+@define-color vv_log_debug #7d8590;     /* log – debug */
+@define-color vv_log_info #d6d9de;      /* log – info */
+@define-color vv_log_warning #f0b429;   /* log – upozorenje */
+@define-color vv_log_error #ff6b6b;     /* log – greška */
+@define-color vv_log_critical #ff3b3b;  /* log – kritično */

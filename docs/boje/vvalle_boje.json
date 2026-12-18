@@ -1,0 +1,299 @@
+{
+  "izvor": "VVall-e_play 1.5.0",
+  "zadana_tema": "orange_egro",
+  "teme": {
+    "orange_egro": {
+      "naziv": "orange_egro – tamna, narančasti naglasci (zadana tema)",
+      "boje": {
+        "bg": "#18191c",
+        "bg2": "#121315",
+        "surface": "#24262a",
+        "hover": "#2e3135",
+        "border": "#34373d",
+        "fg": "#e7e2dc",
+        "dim": "#9b958e",
+        "accent": "#bc5a34",
+        "accent_hi": "#cd6c45",
+        "accent_lo": "#934428",
+        "accent_fg": "#fff6ee",
+        "popover": "#1f2124",
+        "tooltip_bg": "#0c0d0e",
+        "btn_active": "#1d1f22",
+        "switch_off": "#3a3d42",
+        "trough": "#34373c",
+        "progress_trough": "#2c2f33",
+        "layer_1": "#bc5a34",
+        "layer_2": "#84352c",
+        "layer_3": "#c27a52"
+      }
+    },
+    "egro_green": {
+      "naziv": "egro_green – vrlo tamna, tamnozeleni naglasci",
+      "boje": {
+        "bg": "#0f1011",
+        "bg2": "#09090a",
+        "surface": "#17181a",
+        "hover": "#202224",
+        "border": "#26292b",
+        "fg": "#e2e6e1",
+        "dim": "#8a918b",
+        "accent": "#1d6b3c",
+        "accent_hi": "#27864d",
+        "accent_lo": "#134a29",
+        "accent_fg": "#effaf2",
+        "popover": "#141517",
+        "tooltip_bg": "#070708",
+        "btn_active": "#111213",
+        "switch_off": "#2a2d30",
+        "trough": "#25282b",
+        "progress_trough": "#1e2023",
+        "layer_1": "#1d6b3c",
+        "layer_2": "#2d5a45",
+        "layer_3": "#4e8f5e"
+      }
+    }
+  },
+  "opisi_tema": {
+    "bg": "pozadina prozora",
+    "bg2": "tamnija pozadina (trake, kartice panela)",
+    "surface": "površina tipki i polja",
+    "hover": "površina pod mišem",
+    "border": "obrub tipki i polja",
+    "fg": "tekst",
+    "dim": "prigušeni tekst (opisi)",
+    "accent": "naglasak – narančasta (SPREMI, odabrano, kvačice)",
+    "accent_hi": "naglasak – svjetliji (hover)",
+    "accent_lo": "naglasak – tamniji (pritisnuto, obrub uključenog)",
+    "accent_fg": "tekst na naglasku",
+    "popover": "iskačući prozori i izbornici",
+    "tooltip_bg": "oblačić s opisom",
+    "btn_active": "pritisnuta tipka",
+    "switch_off": "isključen prekidač",
+    "trough": "staza klizača",
+    "progress_trough": "staza trake napretka",
+    "layer_1": "boja layera 1",
+    "layer_2": "boja layera 2",
+    "layer_3": "boja layera 3"
+  },
+  "stanje": {
+    "naslov": "PROGRAM / PREVIEW i stanja (iste u svim temama)",
+    "boje": {
+      "pgm": "#e5322d",
+      "pvw": "#26a269",
+      "paused": "#f6d32d",
+      "paused_hi": "#ffe666",
+      "multi_select": "#3daee9",
+      "now_flash": "#33d17a",
+      "ok_text": "#57e389",
+      "warn": "#e5a50a",
+      "error_text": "#ff6b6b",
+      "critical": "#ff3b3b",
+      "vv_orange": "#bc5a34",
+      "vv_orange_hi": "#cd6c45",
+      "vv_orange_fg": "#fff6ee",
+      "brand_orange": "#e95420"
+    },
+    "opisi": {
+      "pgm": "PROGRAM – crveni okvir, klip koji svira",
+      "pvw": "PREVIEW – zeleni okvir, spremno",
+      "paused": "pauzirano, odabir, ručke za uređivanje (žuta)",
+      "paused_hi": "žuta pod mišem",
+      "multi_select": "višestruki odabir kockica",
+      "now_flash": "bljesak »sada svira« / signal u redu",
+      "ok_text": "tekst »uključeno / u redu« (FPS, FADE, CONTROL)",
+      "warn": "upozorenje – nespremljene promjene",
+      "error_text": "tekst greške (pogrešna šifra, greška u logu)",
+      "critical": "kritično / zaustavi sve",
+      "vv_orange": "narančasta aplikacije (i za ručno crtane dijelove)",
+      "vv_orange_hi": "narančasta – svjetlija",
+      "vv_orange_fg": "tekst na narančastoj",
+      "brand_orange": "obrub logo prozora (boja slova V u logu)"
+    }
+  },
+  "tipke": {
+    "naslov": "Tipke u boji (prozor izlaza, potvrde)",
+    "boje": {
+      "green": "#26a269",
+      "green_hover": "#2ec27e",
+      "green_pressed": "#1f8a58",
+      "yellow": "#f6d32d",
+      "yellow_hover": "#f8e45c",
+      "yellow_pressed": "#e5a50a",
+      "red": "#e01b24",
+      "red_hover": "#f02d36",
+      "red_pressed": "#c01c28",
+      "destructive": "#c01c28",
+      "destructive_pressed": "#a51d2d",
+      "red_disabled": "#4a2427",
+      "off_bg": "#2b2f38",
+      "off_fg": "#6b7079",
+      "rec_on": "#d42b22",
+      "rec_count": "#c46a0c",
+      "header_btn": "#3a3c41",
+      "header_btn_hover": "#4a4d53"
+    },
+    "opisi": {
+      "green": "zelena tipka (SPREMI u izlazu, uključeno)",
+      "green_hover": "zelena – hover",
+      "green_pressed": "zelena – pritisnuto",
+      "yellow": "žuta tipka (ODUSTANI), tekst #000000",
+      "yellow_hover": "žuta – hover",
+      "yellow_pressed": "žuta – pritisnuto",
+      "red": "crvena tipka (ZATVORI), crveni obrub prozorčića, lokot",
+      "red_hover": "crvena – hover",
+      "red_pressed": "crvena – pritisnuto",
+      "destructive": "UKLONI / obriši (destructive-action)",
+      "destructive_pressed": "destructive – pritisnuto",
+      "red_disabled": "crvena – onemogućena",
+      "off_bg": "onemogućena / siva tipka",
+      "off_fg": "tekst onemogućene tipke",
+      "rec_on": "REC – snima",
+      "rec_count": "REC – odbrojavanje",
+      "header_btn": "tipke u gornjoj traci (REC, lokot, snimka)",
+      "header_btn_hover": "tipke gornje trake – hover"
+    }
+  },
+  "kockice": {
+    "naslov": "Kockice klipova, layeri, multiview",
+    "boje": {
+      "tile_bg": "#000000",
+      "tile_empty_bg": "#0d0f12",
+      "tile_border": "#2b2f38",
+      "tile_border_hover": "#5b6270",
+      "tile_title": "#262a31",
+      "tile_title_hover": "#343943",
+      "tile_title_empty": "#15171b",
+      "tile_num": "#d8dbe0",
+      "tile_num_empty": "#3a3f48",
+      "tile_drag": "#1b1e23",
+      "tile_noimg_top": "#1d2633",
+      "tile_noimg_bottom": "#12161d",
+      "scroll_handle": "#2e3135",
+      "mv_area": "#0b0c0e",
+      "btn_hover_dark": "#3a404a",
+      "checker_a": "#5a5a5a",
+      "checker_b": "#3c3c3c",
+      "screen_edge": "#3d9bff"
+    },
+    "opisi": {
+      "tile_bg": "pozadina kockice",
+      "tile_empty_bg": "prazna kockica",
+      "tile_border": "obrub kockice / okvir monitora",
+      "tile_border_hover": "obrub pod mišem",
+      "tile_title": "naslovni rub kockice, tipke layera",
+      "tile_title_hover": "naslovni rub – hover",
+      "tile_title_empty": "naslovni rub prazne kockice, staza klizača kockica",
+      "tile_num": "broj klipa (tekst #000000)",
+      "tile_num_empty": "broj prazne kockice",
+      "tile_drag": "povlačenje / tamna tipka",
+      "tile_noimg_top": "kockica bez sličice – gradijent gore",
+      "tile_noimg_bottom": "kockica bez sličice – gradijent dolje",
+      "scroll_handle": "ručka klizača kockica (hover: obrub #bc5a34)",
+      "mv_area": "pozadina multiviewa",
+      "btn_hover_dark": "hover tamnih tipki (stupci, blackout, kartice OUTPUT)",
+      "checker_a": "šahovnica prozirnosti – svijetlo polje",
+      "checker_b": "šahovnica prozirnosti – tamno polje",
+      "screen_edge": "rubovi ekrana u odzumiranom previewu"
+    }
+  },
+  "oznake": {
+    "naslov": "Boje oznaka (kockice, projekti, ekrani) – paleta za odabir",
+    "boje": {
+      "tag_none": "#5e5c64",
+      "tag_red": "#e01b24",
+      "tag_orange": "#ff7800",
+      "tag_yellow": "#f6d32d",
+      "tag_green": "#33d17a",
+      "tag_cyan": "#33c7de",
+      "tag_blue": "#3584e4",
+      "tag_purple": "#c061cb",
+      "tag_pink": "#ff4fa3",
+      "screen_orange": "#e66100"
+    },
+    "opisi": {
+      "tag_none": "bez boje",
+      "tag_red": "crvena (tekst #ffffff)",
+      "tag_orange": "narančasta (tekst #1a1000)",
+      "tag_yellow": "žuta (tekst #1a1600)",
+      "tag_green": "zelena (tekst #04210f)",
+      "tag_cyan": "cijan (tekst #031c21)",
+      "tag_blue": "plava (tekst #ffffff)",
+      "tag_purple": "ljubičasta (tekst #ffffff)",
+      "tag_pink": "roza (tekst #ffffff)",
+      "screen_orange": "ekrani / izlazi – tamnija narančasta (OUTPUT, mozaik)"
+    }
+  },
+  "ostalo": {
+    "naslov": "Pokretanje, prezentacija, Stream Deck, log",
+    "boje": {
+      "startup_veil": "#0e0f11",
+      "startup_box": "#1a1b1e",
+      "presenter_panel": "#1c1e23",
+      "presenter_fg": "#f2f2f2",
+      "presenter_dim": "#8f949c",
+      "presenter_next": "#3d79b8",
+      "presenter_notes": "#5fb998",
+      "deck_accent": "#f05a28",
+      "deck_empty": "#0c0c0d",
+      "log_debug": "#7d8590",
+      "log_info": "#d6d9de",
+      "log_warning": "#f0b429",
+      "log_error": "#ff6b6b",
+      "log_critical": "#ff3b3b"
+    },
+    "opisi": {
+      "startup_veil": "pozadina iza loga i odabira projekta",
+      "startup_box": "prozor odabira projekta",
+      "presenter_panel": "prezentacija – panel",
+      "presenter_fg": "prezentacija – tekst",
+      "presenter_dim": "prezentacija – prigušeno",
+      "presenter_next": "prezentacija – sljedeći slajd",
+      "presenter_notes": "prezentacija – bilješke",
+      "deck_accent": "Stream Deck – naglasak",
+      "deck_empty": "Stream Deck – prazna tipka",
+      "log_debug": "log – debug",
+      "log_info": "log – info",
+      "log_warning": "log – upozorenje",
+      "log_error": "log – greška",
+      "log_critical": "log – kritično"
+    }
+  },
+  "paleta_za_tekst": [
+    {
+      "hex": "#ffffff",
+      "naziv": "bijela"
+    },
+    {
+      "hex": "#000000",
+      "naziv": "crna"
+    },
+    {
+      "hex": "#808080",
+      "naziv": "siva"
+    },
+    {
+      "hex": "#e01b24",
+      "naziv": "crvena"
+    },
+    {
+      "hex": "#ff7800",
+      "naziv": "narančasta"
+    },
+    {
+      "hex": "#f6d32d",
+      "naziv": "žuta"
+    },
+    {
+      "hex": "#33d17a",
+      "naziv": "zelena"
+    },
+    {
+      "hex": "#33c7de",
+      "naziv": "cijan"
+    },
+    {
+      "hex": "#3584e4",
+      "naziv": "plava"
+    }
+  ]
+}

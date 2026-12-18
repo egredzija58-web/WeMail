@@ -118,7 +118,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             BoxedList {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Tema", color = wm.fg, fontSize = 15.sp)
-                    Segmented(listOf("ADWAITA" to "Adwaita", "YARU" to "Ubuntu"), s.family.name) { v -> store.settings { it.copy(family = ThemeFamily.valueOf(v), accent = "auto") } }
+                    Segmented(ThemeFamily.entries.map { it.name to it.label }, s.family.name) { v -> store.settings { it.copy(family = ThemeFamily.valueOf(v), accent = "auto") } }
                     Text("Stil", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
                     Segmented(ThemeMode.entries.map { it.name to it.label }, s.mode.name) { v -> store.settings { it.copy(mode = ThemeMode.valueOf(v)) } }
                     Text("Boja isticanja", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))

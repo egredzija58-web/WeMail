@@ -67,10 +67,11 @@ val CenteredText = androidx.compose.ui.text.TextStyle(
     textAlign = TextAlign.Center
 )
 
+// VVall-e: brand_orange (logo), accent_lo, bg, startup_veil
 val ORANGE = Color(0xFFE95420)
-val ORANGE_BACK = Color(0xFFA8401A)
-val TILE = Color(0xFF2C2C2C)
-val SPLASH_BG = Color(0xFF232323)
+val ORANGE_BACK = Color(0xFF934428)
+val TILE = Color(0xFF18191C)
+val SPLASH_BG = Color(0xFF0E0F11)
 
 @Composable
 fun AppIcon(size: Dp, modifier: Modifier = Modifier) {
@@ -98,11 +99,11 @@ fun SplashScreen() {
         AppIcon(132.dp)
         Spacer(Modifier.height(22.dp))
         Row {
-            Text("We", color = Color(0xFFF7F7F7), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("We", color = Color(0xFFE7E2DC), fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Mail", color = ORANGE, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        Text("${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija", color = Color(0xFFA9ADB4), fontSize = 12.sp)
+        Text("${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija", color = Color(0xFF9B958E), fontSize = 12.sp)
     }
 }
 

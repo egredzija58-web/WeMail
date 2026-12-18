@@ -120,7 +120,7 @@ val FOLDERS: List<Triple<String, String, ImageVector>> = listOf(
 
 val SHADES: List<Pair<Long?, String>> = listOf(
     null to "Bez sjenčanja", 0xFFF6D32D to "Žuta", 0xFFFF7800 to "Narančasta", 0xFFE01B24 to "Crvena",
-    0xFF33D17A to "Zelena", 0xFF3584E4 to "Plava", 0xFF9141AC to "Ljubičasta"
+    0xFF33D17A to "Zelena", 0xFF33C7DE to "Cijan", 0xFF3584E4 to "Plava", 0xFFC061CB to "Ljubičasta"
 )
 
 private const val PULL_GO = 56f
