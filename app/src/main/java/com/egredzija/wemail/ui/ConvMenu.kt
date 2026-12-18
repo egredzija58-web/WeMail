@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,9 +81,18 @@ fun ConvMenu(
     var page by remember { mutableStateOf("main") }
     val acc = store.value.accounts.find { it.id == c.accountId }
     val senders = c.senders
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Visina glavne stranice; podstranice (mape, blokiranje) ostaju iste visine pa izbornik ne skače.
+    var mainH by remember { mutableStateOf(0) }
+    // Malo svjetlija od pozadine aplikacije da se izbornik jasno odvoji.
+    val menuBg = if (wm.dark) mix(wm.card, Color.White, 0.06f) else wm.view
 
     Column(
-        modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.popover)
+        modifier.padding(8.dp).fillMaxWidth()
+            .then(if (page != "main" && mainH > 0) Modifier.height(with(density) { mainH.toDp() }) else Modifier)
+            .onSizeChanged { if (page == "main") mainH = it.height }
+            .clip(RoundedCornerShape(20.dp)).background(menuBg)
+            .border(1.dp, wm.border, RoundedCornerShape(20.dp))
             .verticalScroll(rememberScrollState()).padding(8.dp)
     ) {
         when (page) {
@@ -111,7 +122,7 @@ fun ConvMenu(
                         }
                         Spacer(Modifier.width(8.dp))
                         Box(
-                            Modifier.clip(RoundedCornerShape(10.dp)).background(if (isBl) mix(wm.popover, wm.fg, 0.1f) else wm.errorBg)
+                            Modifier.clip(RoundedCornerShape(10.dp)).background(if (isBl) mix(menuBg, wm.fg, 0.1f) else wm.errorBg)
                                 .clickable(role = Role.Button) {
                                     if (isBl) { store.unblock(p.email); onClose() }
                                     else { store.block(p); onResult(MenuResult.Blocked(p)) }
@@ -148,12 +159,12 @@ fun ConvMenu(
                         Text("Boja sjenčanja", color = wm.fg, fontSize = 15.sp)
                     }
                     Spacer(Modifier.size(8.dp))
-                    Row(Modifier.padding(start = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start = 34.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         SHADES.forEach { (col, name) ->
                             val on = c.shade == col
                             Box(
-                                Modifier.size(32.dp).clip(CircleShape)
-                                    .background(col?.let { mix(wm.card, Color(it), if (wm.dark) 0.45f else 0.4f) } ?: wm.card)
+                                Modifier.size(30.dp).clip(CircleShape)
+                                    .background(col?.let { mix(menuBg, Color(it), if (wm.dark) 0.5f else 0.4f) } ?: menuBg)
                                     .border(2.dp, if (on) wm.fg else wm.border, CircleShape)
                                     .clickable(onClickLabel = name, role = Role.RadioButton) { store.updateConv(c.id) { it.copy(shade = col) } },
                                 contentAlignment = Alignment.Center

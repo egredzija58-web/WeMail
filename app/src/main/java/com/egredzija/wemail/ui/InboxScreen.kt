@@ -438,7 +438,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         // Izbornik na dugi pritisak
         val mc = menuFor?.let { id -> state.conversations.find { it.id == id } }
         if (mc != null) {
-            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuFor = null })
+            Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuFor = null })
             ConvMenu(mc, store, Modifier.align(Alignment.BottomCenter),
                 onClose = { menuFor = null },
                 onResult = { r ->

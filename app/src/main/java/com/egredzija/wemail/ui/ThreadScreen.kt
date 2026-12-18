@@ -153,7 +153,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
 
         if (menu) {
             val shownMsg = single?.let { conv.messages.getOrNull(it) } ?: conv.last
-            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menu = false })
+            Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menu = false })
             ConvMenu(conv, store, Modifier.align(Alignment.BottomCenter),
                 title = if (single != null) "Mail ${single!! + 1} od ${conv.messages.size} · ${conv.subject}" else conv.subject,
                 onClose = { menu = false },
