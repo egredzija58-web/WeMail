@@ -1,0 +1,2 @@
+# WeMail
+Fork thunderbird aplikacije
