@@ -8,6 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -362,8 +367,26 @@ private fun AttachmentViewer(m: Message, index: Int, onIndex: (Int) -> Unit, onC
                         Spacer(Modifier.width(10.dp))
                         Text("%d:%02d".format(pos.toInt() / 60, pos.toInt() % 60), color = Color(0xFFDEDDDA), fontSize = 12.sp)
                         Spacer(Modifier.width(10.dp))
-                        Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x38FFFFFF))) {
-                            Box(Modifier.fillMaxWidth(pos / durS).height(6.dp).background(LocalWm.current.accent))
+                        // Vremenska crta: dodir ili klizanje premotava video
+                        val accent = LocalWm.current.accent
+                        BoxWithConstraints(
+                            Modifier.weight(1f).height(36.dp)
+                                .pointerInput(index) {
+                                    detectTapGestures { o -> pos = (o.x / size.width).coerceIn(0f, 1f) * durS }
+                                }
+                                .pointerInput(index) {
+                                    detectHorizontalDragGestures { change, _ ->
+                                        change.consume()
+                                        pos = (change.position.x / size.width).coerceIn(0f, 1f) * durS
+                                    }
+                                },
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            val frac = (pos / durS).coerceIn(0f, 1f)
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x38FFFFFF))) {
+                                Box(Modifier.fillMaxWidth(frac).height(6.dp).background(accent))
+                            }
+                            Box(Modifier.offset(x = maxWidth * frac - 9.dp).size(18.dp).clip(CircleShape).background(Color.White))
                         }
                         Spacer(Modifier.width(10.dp))
                         Text(a.duration, color = Color(0xFFDEDDDA), fontSize = 12.sp)

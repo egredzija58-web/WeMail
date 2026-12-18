@@ -287,7 +287,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                             }
                             Divider()
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 10.dp).clip(RectangleShape)) {
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize().nestedScroll(conn).offset { IntOffset(0, (pull * 0.6f).roundToInt()) },
@@ -305,7 +305,11 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 }
                                 sections.forEach { (key, list) ->
                                     stickyHeader(key = "head_$key") {
-                                        Box(Modifier.fillMaxWidth().background(wm.view).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().background(wm.view).drawWithContent {
+                                            drawContent()
+                                            val h = 1.dp.toPx()
+                                            drawRect(wm.border, topLeft = Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
+                                        }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                                             Text(if (key == "new") "Novi · ${list.size}" else "Pročitani · ${list.size}",
                                                 color = if (key == "new") wm.accentText else wm.dim, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                                                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(wm.view, wm.fg, 0.07f)).padding(horizontal = 12.dp, vertical = 3.dp))
@@ -452,7 +456,8 @@ private fun MailRow(
     val rounded = look.style == "rounded"
     val accColor = acc?.let { Color(it.color) } ?: wm.accent
     val base = if (rounded) (if (wm.dark) mix(wm.view, Color.White, 0.06f) else mix(wm.view, wm.fg, 0.035f)) else wm.view
-    val bg = c.shade?.let { mix(base, Color(it), if (wm.dark) 0.22f else 0.16f) } ?: base
+    val readBase = if (faded) (if (wm.dark) mix(base, Color.White, 0.05f) else mix(base, wm.fg, 0.035f)) else base
+    val bg = c.shade?.let { mix(readBase, Color(it), if (wm.dark) 0.22f else 0.16f) } ?: readBase
     val shape = if (rounded) RoundedCornerShape(14.dp) else RectangleShape
     val lineColor = if (look.divider == "color") wm.text(accColor) else wm.border
     val iconSize = when (look.iconSize) { "small" -> 32.dp; "large" -> 48.dp; else -> 40.dp }
@@ -489,7 +494,7 @@ private fun MailRow(
                 }
                 .combinedClickable(onClick = onOpen, onLongClick = onLong, onLongClickLabel = "Opcije")
         ) {
-            Row(Modifier.fillMaxWidth().alpha(if (faded) 0.6f else 1f).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().alpha(if (faded) 0.72f else 1f).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.Top) {
                 when (look.iconShape) {
                     "none" -> Text(sender.name.take(1), color = wm.text(Color(sender.color)), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
                         modifier = Modifier.width(22.dp))
