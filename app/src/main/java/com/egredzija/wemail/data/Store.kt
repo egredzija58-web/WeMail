@@ -74,6 +74,12 @@ class Store(context: Context) {
     fun moveConv(id: String, folder: String) =
         updateConv(id) { it.copy(folder = folder, pinned = if (folder == "inbox") it.pinned else false) }
 
+    /** Nepročitan ide na vrh Novih, pročitan na vrh Pročitanih. */
+    fun setUnread(id: String, unread: Boolean) = update { s ->
+        val c = s.conversations.find { it.id == id } ?: return@update s
+        s.copy(conversations = listOf(c.copy(unread = unread)) + s.conversations.filter { it.id != id })
+    }
+
     fun isBlocked(email: String) = value.settings.blocked.any { it.email.equals(email, true) }
 
     /** Blokira pošiljatelja: ide na popis u postavkama, a razgovori koje je on započeo idu u Neželjenu poštu. */
@@ -196,6 +202,7 @@ class Store(context: Context) {
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
+        .put("threadView", s.threadView)
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
@@ -206,6 +213,7 @@ class Store(context: Context) {
             o.optString("lIcon", "medium"), o.optString("lShape", "circle")),
         o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),
         o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi"),
+        threadView = o.optString("threadView", "default"),
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

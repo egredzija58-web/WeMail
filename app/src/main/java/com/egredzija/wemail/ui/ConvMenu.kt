@@ -146,7 +146,7 @@ fun ConvMenu(
                 extra?.invoke()
                 MenuItem(if (c.unread) Icons.Outlined.MarkEmailRead else Icons.Outlined.MarkEmailUnread,
                     if (c.unread) "Označi kao pročitano" else "Označi kao nepročitano", wm.fg) {
-                    store.updateConv(c.id) { it.copy(unread = !it.unread) }
+                    store.setUnread(c.id, !c.unread)
                     if (c.unread) onClose() else onResult(MenuResult.Unread)
                 }
                 if (c.folder == "inbox") MenuItem(Icons.Outlined.PushPin, if (c.pinned) "Otkvači s vrha" else "Prikvači na vrh", wm.fg) {

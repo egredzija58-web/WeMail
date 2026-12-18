@@ -105,7 +105,9 @@ data class Settings(
     val nightFrom: Int = 22 * 60,
     val nightTo: Int = 7 * 60,
     val allTabName: String = "Svi",
-    val blocked: List<Blocked> = emptyList()
+    val blocked: List<Blocked> = emptyList(),
+    /** Prvi prikaz otvorenog razgovora: default (kao dosad, Poruke) | chat | full. Gumb u razgovoru i dalje mijenja prikaz. */
+    val threadView: String = "default"
 )
 
 const val MAX_ACCOUNTS = 3

@@ -124,6 +124,13 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                         ACCENTS.forEach { ac -> ColorDot(Color(ac.bg), ac.key == cur.key) { store.settings { it.copy(accent = ac.key) } } }
                     }
                     Text(cur.name, color = wm.dim, fontSize = 12.sp)
+                    Text("Prikaz razgovora", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                    Segmented(listOf("default" to "Zadano", "chat" to "Poruke", "full" to "Cijeli mail"), s.threadView) { v -> store.settings { it.copy(threadView = v) } }
+                    Text(when (s.threadView) {
+                        "chat" -> "Razgovor se otvara kao Poruke."
+                        "full" -> "Razgovor se otvara kao Cijeli mailovi."
+                        else -> "Kao dosad: razgovor se otvara kao Poruke."
+                    } + " Gumbom na vrhu razgovora i dalje možeš promijeniti prikaz.", color = wm.dim, fontSize = 12.sp)
                 }
             }
 

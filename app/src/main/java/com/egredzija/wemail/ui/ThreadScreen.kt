@@ -86,7 +86,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     val conv = state.conversations.find { it.id == convId }
     if (conv == null) { LaunchedEffect(Unit) { back() }; return }
     val acc = state.accounts.find { it.id == conv.accountId }
-    var chat by remember { mutableStateOf(true) }
+    var chat by remember { mutableStateOf(state.settings.threadView != "full") }
     var askFor by remember { mutableStateOf<Person?>(null) }
     var single by remember { mutableStateOf<Int?>(null) }
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
