@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         // 0.0.x = testna verzija s lažnim računima i mailovima. Prava aplikacija kreće od 0.1.
-        versionCode = 6
+        versionCode = 7
         versionName = "0.0.1"
     }
 

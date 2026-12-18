@@ -250,15 +250,16 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
         Column(Modifier.widthIn(max = 290.dp), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
             if (!m.mine) Text(m.from.name, color = wm.text(Color(m.from.color), threadBg), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onName).padding(horizontal = 6.dp, vertical = 6.dp))
-            Column(Modifier.clip(RoundedCornerShape(18.dp, 18.dp, if (m.mine) 6.dp else 18.dp, if (m.mine) 18.dp else 6.dp)).background(bubble)) {
+            Column(Modifier.clip(RoundedCornerShape(18.dp, 18.dp, if (m.mine) 6.dp else 18.dp, if (m.mine) 18.dp else 6.dp)).background(bubble)
+                .clickable(onClickLabel = "Otvori cijeli mail", onClick = onOpen)) {
                 Text(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 21.sp,
-                    modifier = Modifier.clickable(onClickLabel = "Otvori cijeli mail", onClick = onOpen).padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 6.dp))
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 6.dp))
                 Box(Modifier.padding(horizontal = 6.dp)) { MediaGrid(m, 2, onAtt) }
                 m.attachments.withIndex().filter { !isMedia(it.value) }.forEach { (i, a) ->
                     Box(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) { AttRow(a, mix(bubble, wm.fg, 0.07f)) { onAtt(i) } }
                 }
                 Text(timeLabel(m.time), color = wm.dim, fontSize = 11.sp,
-                    modifier = Modifier.align(Alignment.End).clickable(onClick = onOpen).padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 7.dp))
+                    modifier = Modifier.align(Alignment.End).padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 7.dp))
             }
         }
     }
@@ -267,7 +268,8 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
 @Composable
 private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (Int) -> Unit) {
     val wm = LocalWm.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(12.dp))) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(12.dp))
+        .clickable(onClickLabel = "Otvori cijeli mail", onClick = onOpen)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onName).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(m.from.name, Color(m.from.color), 36.dp)
@@ -279,7 +281,7 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
             }
             Text(timeLabel(m.time), color = wm.dim, fontSize = 12.sp)
         }
-        Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Otvori cijeli mail", onClick = onOpen).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(m.body, color = wm.fg, fontSize = 14.sp, lineHeight = 21.sp)
             if (m.quote.isNotBlank()) Quote(m)
