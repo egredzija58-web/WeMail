@@ -2,7 +2,7 @@
 
 Klijent e-pošte za Android, GTK4 / Adwaita izgled, više računa (Gmail i ostali) bez Google računa u sustavu.
 
-## Verzija 0.0.1: testna (dummy) verzija
+## Verzije 0.0.x: testna (dummy) verzija
 
 Ova verzija nema pravu e-poštu. Služi za isprobavanje izgleda i ponašanja:
 
@@ -14,6 +14,7 @@ Ova verzija nema pravu e-poštu. Služi za isprobavanje izgleda i ponašanja:
 - Razgovor kao poruke ili kao cijeli mailovi, odgovor samo jednoj osobi, pregled priloga u aplikaciji.
 - Postavke izgleda (Adwaita / Ubuntu, svijetla / tamna, boja isticanja), izgled liste, obavijesti po računu i noćni mod.
 
+Svaki novi build testne verzije dobiva sljedeći broj: 0.0.2, 0.0.3 … do 0.0.99.
 Kad se ukloni testni dio i doda prava e-pošta, verzija prelazi na **0.1**.
 
 ## Preuzimanje

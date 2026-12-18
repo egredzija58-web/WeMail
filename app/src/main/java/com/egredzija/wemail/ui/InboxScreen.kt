@@ -441,7 +441,7 @@ private fun EmptyAccounts(onAdd: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text("Dobro došao u WeMail", color = wm.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Ovo je testna verzija 0.0.1. Računi i mailovi su lažni, ništa se ne šalje na internet. Možeš dodati do 3 računa.",
+        Text("Ovo je testna verzija ${com.egredzija.wemail.BuildConfig.VERSION_NAME}. Računi i mailovi su lažni, ništa se ne šalje na internet. Možeš dodati do 3 računa.",
             color = wm.dim, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
         PillButton("Dodaj račun", modifier = Modifier.fillMaxWidth(), onClick = onAdd)

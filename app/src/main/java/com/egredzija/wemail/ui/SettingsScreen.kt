@@ -221,7 +221,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             Text("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi i mailovi ostaju.",
                 color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
             Spacer(Modifier.height(16.dp))
-            Text("WeMail 0.0.1 · testna verzija s lažnim računima i mailovima", color = wm.dim, fontSize = 12.sp,
+            Text("WeMail ${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija s lažnim računima i mailovima", color = wm.dim, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().padding(8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }

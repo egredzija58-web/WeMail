@@ -99,7 +99,7 @@ fun SplashScreen() {
             Text("Mail", color = ORANGE, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        Text("0.0.1 · testna verzija", color = Color(0xFFA9ADB4), fontSize = 12.sp)
+        Text("${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija", color = Color(0xFFA9ADB4), fontSize = 12.sp)
     }
 }
 
