@@ -76,6 +76,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -303,12 +304,15 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                     )
                                 }
                                 sections.forEach { (key, list) ->
-                                    item(key = "head_$key") {
-                                        Text(if (key == "new") "Novi · ${list.size}" else "Pročitani", color = if (key == "new") wm.accentText else wm.dim,
-                                            fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp))
+                                    stickyHeader(key = "head_$key") {
+                                        Box(Modifier.fillMaxWidth().background(wm.view).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                                            Text(if (key == "new") "Novi · ${list.size}" else "Pročitani · ${list.size}",
+                                                color = if (key == "new") wm.accentText else wm.dim, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(wm.view, wm.fg, 0.07f)).padding(horizontal = 12.dp, vertical = 3.dp))
+                                        }
                                     }
                                     items(list, key = { it.id }) { c ->
-                                        MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id,
+                                        MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id, faded = key == "read",
                                             onSwipe = { open -> swipeOpen = if (open) c.id else null },
                                             onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
                                             onLong = { swipeOpen = null; menuFor = c.id },
@@ -435,7 +439,7 @@ private fun EmptyAccounts(onAdd: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MailRow(
-    c: Conversation, acc: Account?, showAcct: Boolean, look: com.egredzija.wemail.data.ListLook, swiped: Boolean,
+    c: Conversation, acc: Account?, showAcct: Boolean, look: com.egredzija.wemail.data.ListLook, swiped: Boolean, faded: Boolean = false,
     onSwipe: (Boolean) -> Unit, onOpen: () -> Unit, onLong: () -> Unit, onDelete: () -> Unit, onUnpin: () -> Unit, onUnmute: () -> Unit
 ) {
     val wm = LocalWm.current
@@ -485,7 +489,7 @@ private fun MailRow(
                 }
                 .combinedClickable(onClick = onOpen, onLongClick = onLong, onLongClickLabel = "Opcije")
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().alpha(if (faded) 0.6f else 1f).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.Top) {
                 when (look.iconShape) {
                     "none" -> Text(sender.name.take(1), color = wm.text(Color(sender.color)), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
                         modifier = Modifier.width(22.dp))
