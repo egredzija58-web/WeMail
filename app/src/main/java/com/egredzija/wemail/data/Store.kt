@@ -70,6 +70,33 @@ class Store(context: Context) {
         return c
     }
 
+    /** Premjesti razgovor u drugu mapu. Izvan Pristigle pošte ne ostaje prikvačen. */
+    fun moveConv(id: String, folder: String) =
+        updateConv(id) { it.copy(folder = folder, pinned = if (folder == "inbox") it.pinned else false) }
+
+    fun isBlocked(email: String) = value.settings.blocked.any { it.email.equals(email, true) }
+
+    /** Blokira pošiljatelja: ide na popis u postavkama, a razgovori koje je on započeo idu u Neželjenu poštu. */
+    fun block(p: Person) = update { s ->
+        if (s.settings.blocked.any { it.email.equals(p.email, true) }) s
+        else s.copy(
+            settings = s.settings.copy(blocked = s.settings.blocked + Blocked(p.email, p.name, System.currentTimeMillis())),
+            conversations = s.conversations.map { c ->
+                if (c.folder == "inbox" && c.starter?.email.equals(p.email, true)) c.copy(folder = "spam", unread = false, pinned = false) else c
+            }
+        )
+    }
+
+    /** Odblokira pošiljatelja i vrati njegove razgovore iz Neželjene pošte u Pristiglu. */
+    fun unblock(email: String) = update { s ->
+        s.copy(
+            settings = s.settings.copy(blocked = s.settings.blocked.filter { !it.email.equals(email, true) }),
+            conversations = s.conversations.map { c ->
+                if (c.folder == "spam" && c.starter?.email.equals(email, true) == true) c.copy(folder = "inbox") else c
+            }
+        )
+    }
+
     fun restoreConv(c: Conversation) = update { s -> s.copy(conversations = listOf(c) + s.conversations) }
 
     fun reply(convId: String, text: String) {
@@ -101,7 +128,7 @@ class Store(context: Context) {
     fun settings(f: (Settings) -> Settings) = update { s -> s.copy(settings = f(s.settings)) }
 
     fun resetSettings() = update { s ->
-        s.copy(settings = Settings(), accounts = s.accounts.mapIndexed { i, a ->
+        s.copy(settings = Settings(blocked = s.settings.blocked), accounts = s.accounts.mapIndexed { i, a ->
             a.copy(notif = NotifMode.SYSTEM, color = ACCOUNT_COLORS[i % ACCOUNT_COLORS.size], pinnedFolders = setOf("inbox"))
         })
     }
@@ -169,6 +196,7 @@ class Store(context: Context) {
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
+        .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
         runCatching { ThemeFamily.valueOf(o.getString("family")) }.getOrDefault(ThemeFamily.ORANGE_EGRO),
@@ -177,6 +205,7 @@ class Store(context: Context) {
         ListLook(o.optString("lStyle", "standard"), o.optString("lGap", "none"), o.optString("lDiv", "line"),
             o.optString("lIcon", "medium"), o.optString("lShape", "circle")),
         o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),
-        o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi")
+        o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi"),
+        blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

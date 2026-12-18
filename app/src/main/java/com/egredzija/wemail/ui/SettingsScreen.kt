@@ -201,6 +201,26 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 }
             }
 
+            // ---- Blokirani pošiljatelji ----
+            GroupTitle("Blokirani pošiljatelji")
+            BoxedList {
+                val bl = state.settings.blocked
+                if (bl.isEmpty()) Text("Nitko nije blokiran. Pošiljatelja blokiraš dugim pritiskom na mail u listi ili preko tri crte u otvorenom mailu.",
+                    color = wm.dim, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+                bl.forEachIndexed { i, b ->
+                    if (i > 0) Divider()
+                    ActionRow(b.name.ifBlank { b.email }, b.email,
+                        leading = { Avatar(b.name.ifBlank { b.email }, wm.error, 36.dp) },
+                        trailing = {
+                            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(mix(wm.card, wm.fg, 0.08f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text("Odblokiraj", color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }) { store.unblock(b.email) }
+                }
+            }
+            if (state.settings.blocked.isNotEmpty()) Text("Odblokiranjem se njegovi razgovori vraćaju iz Neželjene pošte u Pristiglu.",
+                color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
+
             // ---- Testni podaci i poništavanje ----
             GroupTitle("Testna verzija")
             BoxedList {
@@ -215,7 +235,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 Text(if (confirmReset) "Dodirni još jednom za potvrdu" else "Poništi sve postavke", color = wm.error,
                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-            Text("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi i mailovi ostaju.",
+            Text("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi, mailovi i blokirani ostaju.",
                 color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
             Spacer(Modifier.height(16.dp))
             Text("WeMail ${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija s lažnim računima i mailovima", color = wm.dim, fontSize = 12.sp,

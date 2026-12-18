@@ -1,0 +1,214 @@
+package com.egredzija.wemail.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.egredzija.wemail.data.Conversation
+import com.egredzija.wemail.data.Person
+import com.egredzija.wemail.data.Store
+
+/** Mape u koje se razgovor može premjestiti (Poslano, Skice i Smeće se ne nude; za Smeće je Obriši). */
+private val MOVE_TARGETS = setOf("inbox", "archive", "spam", "work")
+
+/** Što se dogodilo, da lista može ponuditi Poništi, a mail se zatvoriti. */
+sealed class MenuResult {
+    data class Moved(val folder: String, val from: String) : MenuResult()
+    data class Blocked(val person: Person) : MenuResult()
+    data object Unread : MenuResult()
+    data object Deleted : MenuResult()
+}
+
+/**
+ * Izbornik razgovora. Isti je na dugom pritisku u listi i na tri crte u mailu.
+ * [extra] su dodatne stavke koje ima samo otvoreni mail (npr. Proslijedi).
+ */
+@Composable
+fun ConvMenu(
+    c: Conversation,
+    store: Store,
+    modifier: Modifier = Modifier,
+    title: String = c.subject,
+    onClose: () -> Unit,
+    onResult: (MenuResult) -> Unit,
+    extra: (@Composable () -> Unit)? = null
+) {
+    val wm = LocalWm.current
+    var page by remember { mutableStateOf("main") }
+    val acc = store.value.accounts.find { it.id == c.accountId }
+    val senders = c.senders
+
+    Column(
+        modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.popover)
+            .verticalScroll(rememberScrollState()).padding(8.dp)
+    ) {
+        when (page) {
+            "folders" -> {
+                SubHeader("Premjesti u mapu", acc?.let { "${it.name} · ${it.email}" } ?: "") { page = "main" }
+                Divider()
+                FOLDERS.filter { it.first in MOVE_TARGETS }.forEach { (id, name, icon) ->
+                    val here = c.folder == id
+                    MenuItem(icon, if (here) "$name (ovdje je sad)" else name, if (here) wm.dim else wm.fg, enabled = !here) {
+                        val from = c.folder
+                        store.moveConv(c.id, id)
+                        onResult(MenuResult.Moved(id, from))
+                    }
+                }
+            }
+            "block" -> {
+                SubHeader("Blokiraj pošiljatelja", "Mailovi idu u Neželjenu poštu, bez obavijesti") { page = "main" }
+                Divider()
+                senders.forEach { p ->
+                    val isBl = store.isBlocked(p.email)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(p.name, Color(p.color), 36.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(p.email, color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            Modifier.clip(RoundedCornerShape(10.dp)).background(if (isBl) mix(wm.popover, wm.fg, 0.1f) else wm.errorBg)
+                                .clickable(role = Role.Button) {
+                                    if (isBl) { store.unblock(p.email); onClose() }
+                                    else { store.block(p); onResult(MenuResult.Blocked(p)) }
+                                }.padding(horizontal = 14.dp, vertical = 9.dp)
+                        ) {
+                            Text(if (isBl) "Odblokiraj" else "Blokiraj", color = if (isBl) wm.fg else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                }
+                Text("Odblokirati možeš u Postavke → Blokirani pošiljatelji.", color = wm.dim, fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+            else -> {
+                Column(Modifier.padding(12.dp)) {
+                    Text(title, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((c.starter ?: c.participants.first()).name + (if (c.group) " · grupni razgovor" else "") +
+                        (FOLDERS.find { it.first == c.folder && c.folder != "inbox" }?.let { " · ${it.second}" } ?: ""),
+                        color = wm.dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Divider()
+                extra?.invoke()
+                MenuItem(if (c.unread) Icons.Outlined.MarkEmailRead else Icons.Outlined.MarkEmailUnread,
+                    if (c.unread) "Označi kao pročitano" else "Označi kao nepročitano", wm.fg) {
+                    store.updateConv(c.id) { it.copy(unread = !it.unread) }
+                    if (c.unread) onClose() else onResult(MenuResult.Unread)
+                }
+                if (c.folder == "inbox") MenuItem(Icons.Outlined.PushPin, if (c.pinned) "Otkvači s vrha" else "Prikvači na vrh", wm.fg) {
+                    store.updateConv(c.id) { it.copy(pinned = !it.pinned) }; onClose()
+                }
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.WaterDrop, null, tint = wm.fg, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Text("Boja sjenčanja", color = wm.fg, fontSize = 15.sp)
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    Row(Modifier.padding(start = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SHADES.forEach { (col, name) ->
+                            val on = c.shade == col
+                            Box(
+                                Modifier.size(32.dp).clip(CircleShape)
+                                    .background(col?.let { mix(wm.card, Color(it), if (wm.dark) 0.45f else 0.4f) } ?: wm.card)
+                                    .border(2.dp, if (on) wm.fg else wm.border, CircleShape)
+                                    .clickable(onClickLabel = name, role = Role.RadioButton) { store.updateConv(c.id) { it.copy(shade = col) } },
+                                contentAlignment = Alignment.Center
+                            ) { if (col == null) Icon(Icons.Outlined.Block, name, tint = wm.dim, modifier = Modifier.size(16.dp)) }
+                        }
+                    }
+                }
+                MenuItem(if (c.muted) Icons.Outlined.NotificationsNone else Icons.Outlined.NotificationsOff,
+                    if (c.muted) "Uključi obavijesti" else "Utišaj razgovor (bez obavijesti)", wm.fg) {
+                    store.updateConv(c.id) { it.copy(muted = !it.muted) }; onClose()
+                }
+                if (c.folder != "archive") MenuItem(Icons.Outlined.Archive, "Arhiviraj", wm.fg) {
+                    val from = c.folder
+                    store.moveConv(c.id, "archive"); onResult(MenuResult.Moved("archive", from))
+                }
+                MenuItem(Icons.Outlined.DriveFileMove, "Premjesti u mapu", wm.fg, more = true) { page = "folders" }
+                if (senders.isNotEmpty()) {
+                    val one = senders.singleOrNull()
+                    MenuItem(Icons.Outlined.Block,
+                        when {
+                            one != null && store.isBlocked(one.email) -> "Odblokiraj: ${one.name}"
+                            one != null -> "Blokiraj: ${one.name}"
+                            else -> "Blokiraj pošiljatelja"
+                        }, wm.fg, more = true) { page = "block" }
+                }
+                MenuItem(Icons.Outlined.Delete, "Obriši razgovor", wm.error) {
+                    onResult(MenuResult.Deleted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubHeader(title: String, sub: String, onBack: () -> Unit) {
+    val wm = LocalWm.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = onBack)
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            if (sub.isNotBlank()) Text(sub, color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun MenuItem(icon: ImageVector, text: String, color: Color, enabled: Boolean = true, more: Boolean = false, onClick: () -> Unit) {
+    val wm = LocalWm.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(text, color = color, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (more) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim, modifier = Modifier.size(20.dp))
+    }
+}

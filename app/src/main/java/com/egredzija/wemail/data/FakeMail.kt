@@ -87,6 +87,8 @@ object FakeMail {
         val out = mutableListOf<Pair<Conversation, Message>>()
         store.update { s ->
             var convs = s.conversations
+            val blocked = s.settings.blocked.map { it.email.lowercase() }.toSet()
+            fun Person.isBlocked() = email.lowercase() in blocked
             val accounts = s.accounts.filter { it.id in accountIds }
             for (acc in accounts) {
                 repeat(perAccount.random(r)) {
@@ -96,7 +98,9 @@ object FakeMail {
                     if (doReply) {
                         val c = existing.random(r)
                         val topic = TOPICS.find { it.subject == c.subject }
-                        val sender = (c.participants.filter { !it.email.equals(acc.email, true) } + PEOPLE.shuffled(r).take(1)).random(r)
+                        val pool = (c.participants.filter { !it.email.equals(acc.email, true) } + PEOPLE.shuffled(r).take(1)).filter { !it.isBlocked() }
+                        if (pool.isEmpty()) return@repeat
+                        val sender = pool.random(r)
                         val prev = c.last
                         val text = topic?.replies?.random(r) ?: "Vraćam se na ovo – što kažete?"
                         val msg = Message(UUID.randomUUID().toString(), sender, false, listOf(acc.email), now,
@@ -109,18 +113,20 @@ object FakeMail {
                         val svc = SERVICES.random(r)
                         val n = NOTICES.random(r)
                         val msg = Message(UUID.randomUUID().toString(), svc, false, listOf(acc.email), now, n.body, svc.name)
-                        val c = Conversation(UUID.randomUUID().toString(), acc.id, n.subject, "inbox", listOf(msg))
+                        val bl = svc.isBlocked()
+                        val c = Conversation(UUID.randomUUID().toString(), acc.id, n.subject, if (bl) "spam" else "inbox", listOf(msg), unread = !bl)
                         convs = listOf(c) + convs
-                        out += c to msg
+                        if (!bl) out += c to msg
                     } else {
                         val t = TOPICS.random(r)
                         val sender = PEOPLE.random(r)
                         val others = if (t.group) PEOPLE.filter { it != sender }.shuffled(r).take(1 + r.nextInt(3)).map { it.name } else emptyList()
                         val msg = Message(UUID.randomUUID().toString(), sender, false, listOf(acc.email) + others, now,
                             t.first, "${SIGS.random(r)},\n${sender.name}", attachments = attachments(r))
-                        val c = Conversation(UUID.randomUUID().toString(), acc.id, t.subject, "inbox", listOf(msg), group = t.group)
+                        val bl = sender.isBlocked()
+                        val c = Conversation(UUID.randomUUID().toString(), acc.id, t.subject, if (bl) "spam" else "inbox", listOf(msg), unread = !bl, group = t.group)
                         convs = listOf(c) + convs
-                        out += c to msg
+                        if (!bl) out += c to msg
                     }
                 }
             }

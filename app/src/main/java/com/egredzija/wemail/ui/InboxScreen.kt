@@ -143,10 +143,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     var searchOpen by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var swipeOpen by remember { mutableStateOf<String?>(null) }
-    var deleted by remember { mutableStateOf<Conversation?>(null) }
+    var undo by remember { mutableStateOf<Undo?>(null) }
     val accById = accounts.associateBy { it.id }
 
-    LaunchedEffect(deleted) { if (deleted != null) { delay(4000); deleted = null } }
+    LaunchedEffect(undo) { if (undo != null) { delay(4000); undo = null } }
     androidx.activity.compose.BackHandler(enabled = searchOpen || drawer || menuFor != null || swipeOpen != null || folder != null) {
         when {
             searchOpen -> searchOpen = false
@@ -162,7 +162,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     val shown = when (val f = folder?.second) {
         null, "inbox" -> inTab.filter { it.folder == "inbox" && (folder == null || it.accountId == folder!!.first) }
         "sent" -> inTab.filter { c -> c.messages.any { it.mine } && (it_acc(c, folder)) }
-        else -> emptyList<Conversation>()
+        else -> inTab.filter { it.folder == f && it_acc(it, folder) }
     }
     val pinned = shown.filter { it.pinned }
     val rest = shown.filter { !it.pinned }
@@ -293,7 +293,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                         onSwipe = { open -> swipeOpen = if (open) c.id else null },
                                         onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
                                         onLong = { swipeOpen = null; menuFor = c.id },
-                                        onDelete = { deleted = store.deleteConv(c.id); swipeOpen = null },
+                                        onDelete = { undo = deleteUndo(store, c.id); swipeOpen = null },
                                         onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
                                         onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
                                 }
@@ -312,21 +312,24 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 val sections = listOf("new" to newOnes, "read" to readOnes).filter { it.second.isNotEmpty() }
                                 if (rest.isEmpty()) item {
                                     Text(
-                                        if (folder != null && folder?.second !in listOf("inbox", "sent")) "Mapa je prazna. U testnoj verziji lažni mailovi stižu samo u Pristiglu poštu."
+                                        if (folder != null && folder?.second !in listOf("inbox", "sent")) "Mapa je prazna. Razgovor premjestiš ovamo dugim pritiskom na njega → Premjesti u mapu."
                                         else "Nema mailova. Povuci listu prema dolje i drži ili dodirni sinkronizaciju gore lijevo.",
                                         color = wm.dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp)
                                     )
                                 }
                                 sections.forEach { (key, list) ->
                                     stickyHeader(key = "head_$key") {
-                                        Box(Modifier.fillMaxWidth().background(wm.view).drawWithContent {
+                                        val isNew = key == "new"
+                                        val tint = if (isNew) Color(0xFF2EC27E) else Color(0xFFE95420)
+                                        val segBg = mix(wm.view, tint, if (wm.dark) 0.13f else 0.09f)
+                                        Box(Modifier.fillMaxWidth().background(segBg).drawWithContent {
                                             drawContent()
                                             val h = 1.dp.toPx()
                                             drawRect(wm.border, topLeft = Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
                                         }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                                             Text(if (key == "new") "Novi · ${list.size}" else "Pročitani · ${list.size}",
-                                                color = if (key == "new") wm.accentText else wm.dim, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(wm.view, wm.fg, 0.07f)).padding(horizontal = 12.dp, vertical = 3.dp))
+                                                color = fit(tint, mix(segBg, tint, 0.16f), wm.fg), fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(segBg, tint, 0.16f)).padding(horizontal = 12.dp, vertical = 3.dp))
                                         }
                                     }
                                     itemsIndexed(list, key = { _, it -> it.id }) { i, c ->
@@ -335,7 +338,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                             onSwipe = { open -> swipeOpen = if (open) c.id else null },
                                             onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
                                             onLong = { swipeOpen = null; menuFor = c.id },
-                                            onDelete = { deleted = store.deleteConv(c.id); swipeOpen = null },
+                                            onDelete = { undo = deleteUndo(store, c.id); swipeOpen = null },
                                             onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
                                             onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
                                     }
@@ -396,16 +399,16 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         }
 
         // Poništi brisanje
-        deleted?.let { d ->
+        undo?.let { d ->
             Row(
                 Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 72.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(wm.toast)
                     .padding(start = 16.dp, end = 6.dp).height(48.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Obrisano: ${d.subject}", color = Color.White, fontSize = 14.sp,
+                Text(d.text, color = Color.White, fontSize = 14.sp,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { store.restoreConv(d); deleted = null }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { d.restore(); undo = null }.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text("Poništi", color = fit(wm.accent, wm.toast, Color.White),
                         fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
@@ -436,11 +439,17 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         val mc = menuFor?.let { id -> state.conversations.find { it.id == id } }
         if (mc != null) {
             Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuFor = null })
-            ConvMenu(mc, Modifier.align(Alignment.BottomCenter),
-                onPin = { store.updateConv(mc.id) { it.copy(pinned = !it.pinned) }; menuFor = null },
-                onShade = { s -> store.updateConv(mc.id) { it.copy(shade = s) } },
-                onMute = { store.updateConv(mc.id) { it.copy(muted = !it.muted) }; menuFor = null },
-                onDelete = { deleted = store.deleteConv(mc.id); menuFor = null })
+            ConvMenu(mc, store, Modifier.align(Alignment.BottomCenter),
+                onClose = { menuFor = null },
+                onResult = { r ->
+                    menuFor = null
+                    undo = when (r) {
+                        is MenuResult.Deleted -> deleteUndo(store, mc.id)
+                        is MenuResult.Moved -> Undo("Premješteno: ${FOLDERS.find { it.first == r.folder }?.second ?: r.folder}") { store.moveConv(mc.id, r.from) }
+                        is MenuResult.Blocked -> Undo("Blokiran: ${r.person.name}") { store.unblock(r.person.email) }
+                        MenuResult.Unread -> null
+                    }
+                })
         }
     }
 }
@@ -735,50 +744,8 @@ private fun FolderDrawer(
     }
 }
 
-@Composable
-private fun ConvMenu(c: Conversation, modifier: Modifier, onPin: () -> Unit, onShade: (Long?) -> Unit, onMute: () -> Unit, onDelete: () -> Unit) {
-    val wm = LocalWm.current
-    Column(modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.popover).padding(8.dp)) {
-        Column(Modifier.padding(12.dp)) {
-            Text(c.subject, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(c.participants.first().name + if (c.group) " · grupni razgovor" else "", color = wm.dim, fontSize = 13.sp)
-        }
-        Divider()
-        MenuItem(Icons.Outlined.PushPin, if (c.pinned) "Otkvači s vrha" else "Prikvači na vrh", wm.fg, onPin)
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.WaterDrop, null, tint = wm.fg, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(14.dp))
-                Text("Boja sjenčanja", color = wm.fg, fontSize = 15.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.padding(start = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SHADES.forEach { (col, name) ->
-                    val on = c.shade == col
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape)
-                            .background(col?.let { mix(wm.card, Color(it), if (wm.dark) 0.45f else 0.4f) } ?: wm.card)
-                            .border(2.dp, if (on) wm.fg else wm.border, CircleShape)
-                            .clickable(onClickLabel = name, role = Role.RadioButton) { onShade(col) },
-                        contentAlignment = Alignment.Center
-                    ) { if (col == null) Icon(Icons.Outlined.Block, name, tint = wm.dim, modifier = Modifier.size(16.dp)) }
-                }
-            }
-        }
-        MenuItem(if (c.muted) Icons.Outlined.NotificationsNone else Icons.Outlined.NotificationsOff,
-            if (c.muted) "Uključi obavijesti" else "Utišaj razgovor (bez obavijesti)", wm.fg, onMute)
-        MenuItem(Icons.Outlined.Delete, "Obriši razgovor", wm.error, onDelete)
-    }
-}
+/** Poruka na dnu s Poništi (brisanje, premještanje, blokiranje). */
+class Undo(val text: String, val restore: () -> Unit)
 
-@Composable
-private fun MenuItem(icon: ImageVector, text: String, color: Color, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(14.dp))
-        Text(text, color = color, fontSize = 15.sp)
-    }
-}
+private fun deleteUndo(store: Store, id: String): Undo? =
+    store.deleteConv(id)?.let { d -> Undo("Obrisano: ${d.subject}") { store.restoreConv(d) } }

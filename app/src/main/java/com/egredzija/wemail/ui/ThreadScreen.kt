@@ -35,7 +35,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -88,9 +91,12 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     var single by remember { mutableStateOf<Int?>(null) }
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var draft by remember { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
     // Natrag (tipka ili gesta s ruba) zatvara korak po korak: prilog, pitanje, cijeli mail, pa tek onda razgovor.
-    androidx.activity.compose.BackHandler(enabled = viewer != null || askFor != null || single != null) {
+    androidx.activity.compose.BackHandler(enabled = menu || viewer != null || askFor != null || single != null) {
         when {
+            menu -> menu = false
             viewer != null -> viewer = null
             askFor != null -> askFor = null
             else -> single = null
@@ -101,7 +107,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         Column(Modifier.fillMaxSize().imePadding()) {
             HeaderBar(conv.subject, "${conv.messages.size} ${if (conv.messages.size == 1) "poruka" else "poruka"} · ${acc?.name ?: ""}",
                 start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = back) },
-                end = { IconBtn(Icons.Outlined.Archive, "Arhiviraj razgovor") { store.updateConv(conv.id) { it.copy(folder = "archive") }; back() } })
+                end = { IconBtn(Icons.Outlined.Menu, "Izbornik razgovora") { menu = true } })
             Box(Modifier.fillMaxWidth().background(wm.bg).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
                 Segmented(listOf("chat" to "Poruke", "full" to "Cijeli mailovi"), if (chat) "chat" else "full") { chat = it == "chat" }
             }
@@ -136,7 +142,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         }
 
         single?.let { idx -> conv.messages.getOrNull(idx)?.let { m ->
-            SingleMail(conv, m, idx, onBack = { single = null }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> viewer = idx to a },
+            SingleMail(conv, m, idx, onBack = { single = null }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> viewer = idx to a },
                 onReply = { push(Screen.Compose(conv.accountId, m.from.email, "Re: " + conv.subject)) },
                 onForward = { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, m.body)) })
         } }
@@ -144,6 +150,43 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         viewer?.let { (mi, ai) -> conv.messages.getOrNull(mi)?.let { m ->
             AttachmentViewer(m, ai, onIndex = { viewer = mi to it }, onClose = { viewer = null })
         } }
+
+        if (menu) {
+            val shownMsg = single?.let { conv.messages.getOrNull(it) } ?: conv.last
+            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menu = false })
+            ConvMenu(conv, store, Modifier.align(Alignment.BottomCenter),
+                title = if (single != null) "Mail ${single!! + 1} od ${conv.messages.size} · ${conv.subject}" else conv.subject,
+                onClose = { menu = false },
+                onResult = { r ->
+                    menu = false
+                    when (r) {
+                        is MenuResult.Deleted -> store.deleteConv(conv.id) // zaslon se sam zatvori kad razgovora nema
+                        is MenuResult.Moved, is MenuResult.Blocked, MenuResult.Unread -> {
+                            val msg = when (r) {
+                                is MenuResult.Moved -> "Premješteno: ${FOLDERS.find { it.first == r.folder }?.second ?: r.folder}"
+                                is MenuResult.Blocked -> "Blokiran: ${r.person.name}"
+                                else -> "Označeno kao nepročitano"
+                            }
+                            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                            back()
+                        }
+                    }
+                },
+                extra = {
+                    if (!shownMsg.mine) MenuItem(Icons.AutoMirrored.Outlined.Reply, "Odgovori: ${shownMsg.from.name}", wm.fg) {
+                        menu = false; push(Screen.Compose(conv.accountId, shownMsg.from.email, "Re: " + conv.subject))
+                    }
+                    MenuItem(Icons.AutoMirrored.Outlined.Forward, "Proslijedi", wm.fg) {
+                        menu = false; push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, shownMsg.body))
+                    }
+                    MenuItem(Icons.Outlined.ContentCopy, "Kopiraj tekst maila", wm.fg) {
+                        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText(conv.subject, shownMsg.body))
+                        menu = false
+                        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, "Tekst je kopiran", Toast.LENGTH_SHORT).show()
+                    }
+                })
+        }
 
         askFor?.let { p ->
             Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { askFor = null })
@@ -309,10 +352,11 @@ private fun Quote(m: Message) {
 }
 
 @Composable
-private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
+private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> Unit, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxSize().background(wm.view).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
-        HeaderBar(conv.subject, "Mail ${idx + 1} od ${conv.messages.size}", start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag na razgovor", onClick = onBack) })
+        HeaderBar(conv.subject, "Mail ${idx + 1} od ${conv.messages.size}", start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag na razgovor", onClick = onBack) },
+            end = { IconBtn(Icons.Outlined.Menu, "Izbornik maila", onClick = onMenu) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onName).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(m.from.name, Color(m.from.color), 44.dp)

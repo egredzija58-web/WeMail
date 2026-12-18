@@ -71,7 +71,14 @@ data class Conversation(
 ) {
     val last: Message get() = messages.last()
     val participants: List<Person> get() = messages.map { it.from }.distinctBy { it.email }
+    /** Tko je započeo razgovor (prvi mail koji nije moj). */
+    val starter: Person? get() = messages.firstOrNull { !it.mine }?.from
+    /** Svi koji su pisali, bez mene. */
+    val senders: List<Person> get() = messages.filter { !it.mine }.map { it.from }.distinctBy { it.email.lowercase() }
 }
+
+/** Blokirani pošiljatelj. Njegovi mailovi idu u Neželjenu poštu, bez obavijesti. */
+data class Blocked(val email: String, val name: String, val time: Long)
 
 /** VVall-e teme: orange_egro (zadana) i egro_green, svaka u tamnoj i svijetloj verziji. */
 /** Nazivi u aplikaciji: gray-orange (VVall-e orange_egro) i dark-green (VVall-e egro_green). */
@@ -97,7 +104,8 @@ data class Settings(
     val nightEnabled: Boolean = false,
     val nightFrom: Int = 22 * 60,
     val nightTo: Int = 7 * 60,
-    val allTabName: String = "Svi"
+    val allTabName: String = "Svi",
+    val blocked: List<Blocked> = emptyList()
 )
 
 const val MAX_ACCOUNTS = 3
