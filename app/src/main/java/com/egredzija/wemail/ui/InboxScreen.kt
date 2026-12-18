@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
@@ -140,14 +141,16 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     if (tab != null && accounts.none { it.id == tab }) tab = null
     var folder by remember { mutableStateOf<Pair<String, String>?>(null) }
     var drawer by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var swipeOpen by remember { mutableStateOf<String?>(null) }
     var deleted by remember { mutableStateOf<Conversation?>(null) }
     val accById = accounts.associateBy { it.id }
 
     LaunchedEffect(deleted) { if (deleted != null) { delay(4000); deleted = null } }
-    androidx.activity.compose.BackHandler(enabled = drawer || menuFor != null || swipeOpen != null || folder != null) {
+    androidx.activity.compose.BackHandler(enabled = searchOpen || drawer || menuFor != null || swipeOpen != null || folder != null) {
         when {
+            searchOpen -> searchOpen = false
             menuFor != null -> menuFor = null
             drawer -> drawer = false
             swipeOpen != null -> swipeOpen = null
@@ -235,7 +238,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                     val angle by animateFloatAsState(if (sync.running && sync.mode == SyncMode.BUTTON) 360f else 0f, label = "s")
                     IconBtn(Icons.Outlined.Sync, "Sinkroniziraj sve račune", modifier = Modifier.rotate(angle)) { sync.start(null, SyncMode.BUTTON) }
                 },
-                end = { IconBtn(Icons.Outlined.Menu, "Mape i računi") { drawer = true } }
+                end = {
+                    IconBtn(Icons.Outlined.Search, "Pretraži mailove") { searchOpen = true }
+                    IconBtn(Icons.Outlined.Menu, "Mape i računi") { drawer = true }
+                }
             )
 
             if (accounts.isEmpty()) {
@@ -405,6 +411,15 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                         fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
+        }
+
+        // Pretraga: mali prozor ispod gornjeg panela
+        if (searchOpen && accounts.isNotEmpty()) {
+            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { searchOpen = false })
+            SearchWindow(state.conversations, accounts, tab,
+                onOpen = { c -> searchOpen = false; store.markRead(c.id); push(Screen.Thread(c.id)) },
+                onClose = { searchOpen = false },
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 50.dp))
         }
 
         // Bočni izbornik s mapama (s desna, 70 %)
