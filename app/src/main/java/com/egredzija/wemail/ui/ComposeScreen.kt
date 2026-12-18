@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +54,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(wm.view).imePadding()) {
         HeaderBar("Novi mail",
-            start = { IconBtn(Icons.Outlined.Close, "Odustani", onClick = back) },
+            start = { IconBtn(Icons.Filled.Close, "Odustani", onClick = back) },
             end = {
                 Box(Modifier.padding(end = 4.dp).height(36.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (canSend) wm.accentFill else mix(wm.header, wm.fg, 0.12f))
@@ -72,7 +72,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 SolidBadge(acc.name, Color(acc.color), 22.dp)
                 Spacer(Modifier.width(8.dp))
                 Text("${acc.name} · ${acc.email}", color = wm.fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.Outlined.ExpandMore, null, tint = wm.dim)
+                Icon(Icons.Filled.KeyboardArrowDown, null, tint = wm.dim)
             }
             if (pickFrom) state.accounts.forEach { a ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { from = a.id; pickFrom = false }.padding(start = 52.dp, top = 10.dp, bottom = 10.dp),

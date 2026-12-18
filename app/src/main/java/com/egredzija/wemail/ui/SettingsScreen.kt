@@ -25,11 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -76,21 +76,21 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
     var confirmReset by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(wm.bg)) {
-        HeaderBar("Postavke", start = { IconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "Natrag", onClick = back) })
+        HeaderBar("Postavke", start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = back) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 24.dp)) {
 
             // ---- Računi i kartice ----
             GroupTitle("Računi i kartice na dnu")
             BoxedList {
                 ActionRow(s.allTabName, "Prva kartica, svi računi zajedno", leading = { SolidBadge(s.allTabName, wm.accent, 30.dp) },
-                    trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = wm.dim) }) { openAcc = if (openAcc == "all") null else "all" }
+                    trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim) }) { openAcc = if (openAcc == "all") null else "all" }
                 if (openAcc == "all") Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
                     TextField("Naziv kartice", s.allTabName) { v -> store.settings { it.copy(allTabName = v.ifBlank { "Svi" }) } }
                 }
                 state.accounts.forEachIndexed { i, a ->
                     Divider()
                     ActionRow(a.name, "${a.email} · ${a.provider.label}", leading = { SolidBadge(a.name, Color(a.color), 30.dp) },
-                        trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = wm.dim, modifier = Modifier.rotate(if (openAcc == a.id) 90f else 0f)) }) {
+                        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim, modifier = Modifier.rotate(if (openAcc == a.id) 90f else 0f)) }) {
                         openAcc = if (openAcc == a.id) null else a.id
                     }
                     if (openAcc == a.id) Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -149,7 +149,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 SwitchRow("Sinkroniziraj pri pokretanju", "Ručno: tipka gore lijevo ili povuci listu i drži", s.syncOnLaunch) { v -> store.settings { it.copy(syncOnLaunch = v) } }
                 Divider()
                 ActionRow("Provjera novih mailova", INTERVALS.find { it.first == s.syncMinutes }?.second ?: "${s.syncMinutes} min", subColor = wm.accentText,
-                    trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = wm.dim, modifier = Modifier.rotate(if (openInterval) 90f else 0f)) }) { openInterval = !openInterval }
+                    trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim, modifier = Modifier.rotate(if (openInterval) 90f else 0f)) }) { openInterval = !openInterval }
                 if (openInterval) INTERVALS.forEach { (m, label) ->
                     ActionRow(label, if (m == 0) "Samo tipkom ili povlačenjem liste" else null, leading = { Radio(s.syncMinutes == m) }) {
                         store.settings { it.copy(syncMinutes = m) }
@@ -166,7 +166,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 state.accounts.forEach { a ->
                     ActionRow(a.name, a.notif.label, subColor = if (a.notif == NotifMode.SYSTEM) wm.dim else wm.accentText,
                         leading = { SolidBadge(a.name, Color(a.color), 30.dp) },
-                        trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = wm.dim, modifier = Modifier.rotate(if (openNotif == a.id) 90f else 0f)) }) {
+                        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim, modifier = Modifier.rotate(if (openNotif == a.id) 90f else 0f)) }) {
                         openNotif = if (openNotif == a.id) null else a.id
                     }
                     if (openNotif == a.id) NotifMode.entries.forEach { m ->
@@ -269,7 +269,7 @@ private fun ColorDot(c: Color, on: Boolean, onClick: () -> Unit) {
     val wm = LocalWm.current
     Box(Modifier.size(32.dp).clip(CircleShape).border(2.dp, if (on) wm.fg else Color.Transparent, CircleShape).padding(3.dp).clip(CircleShape)
         .background(c).clickable(role = Role.RadioButton, onClick = onClick), contentAlignment = Alignment.Center) {
-        if (on) Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
+        if (on) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
     }
 }
 

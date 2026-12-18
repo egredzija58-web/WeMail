@@ -38,10 +38,20 @@ sealed class Screen {
     data object AddAccount : Screen()
 }
 
+/** Početni zaslon traje 1,5 s od hladnog pokretanja (kao u gWorku). */
+object Startup {
+    const val SPLASH_MS = 1500L
+    var coldStart = 0L
+    fun splashVisible() = coldStart > 0 && android.os.SystemClock.elapsedRealtime() - coldStart < SPLASH_MS
+    fun msUntilSplashEnds() = (SPLASH_MS - (android.os.SystemClock.elapsedRealtime() - coldStart)).coerceAtLeast(0)
+}
+
 class MainActivity : ComponentActivity() {
     private val openConv = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        androidx.core.splashscreen.SplashScreen.installSplashScreen(this)
+        if (savedInstanceState == null) Startup.coldStart = android.os.SystemClock.elapsedRealtime()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -75,16 +85,16 @@ class MainActivity : ComponentActivity() {
 fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedOpen: () -> Unit) {
     val wm = LocalWm.current
     val stack = remember { mutableStateListOf<Screen>(Screen.Inbox) }
-    var splash by remember { mutableStateOf(!WeMailApp.launchSynced) }
+    var splash by remember { mutableStateOf(Startup.splashVisible()) }
     val sync = remember { SyncController(store) }
 
     LaunchedEffect(Unit) {
         if (!WeMailApp.launchSynced) {
             WeMailApp.launchSynced = true
             if (store.value.settings.syncOnLaunch && store.value.accounts.isNotEmpty()) sync.start(null, SyncMode.LAUNCH)
-            delay(1500)
-            splash = false
         }
+        delay(Startup.msUntilSplashEnds())
+        splash = false
     }
     LaunchedEffect(openConv) {
         if (openConv != null) {
@@ -100,7 +110,7 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     BackHandler(enabled = stack.size > 1) { pop() }
 
-    Box(Modifier.fillMaxSize().background(wm.view)) {
+    Box(Modifier.fillMaxSize().background(wm.bg)) {
         Box(Modifier.fillMaxSize().systemBarsPadding()) {
             when (val top = stack.last()) {
                 Screen.Inbox -> InboxScreen(store, sync, ::push)
@@ -110,6 +120,7 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
                 Screen.AddAccount -> AddAccountScreen(store, ::pop)
             }
         }
-        AnimatedVisibility(visible = splash, exit = fadeOut()) { SplashScreen() }
+        AnimatedVisibility(visible = splash, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(0)),
+            exit = fadeOut(androidx.compose.animation.core.tween(300))) { SplashScreen() }
     }
 }

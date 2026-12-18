@@ -30,5 +30,5 @@ Za 0.1 se radi novi ključ koji se drži u GitHub secretu, nikad u repozitoriju.
 
 Boje su iste kao u gWorku (od 0.1.51): **svijetla = GNOME Adwaita**, **tamna = Ubuntu Yaru dark**, izbor Sustav / Svijetla / Tamna.
 Boja naglaska radi kao u GNOME-u: odabrana boja je podloga, a tekst i ikone koriste njezinu tamniju (svijetla tema) ili svjetliju (tamna tema) inačicu.
-Zadani naglasak je Ubuntu narančasta #E95420. Ikona: podloga #2C2C2C, pisma #9A9A9A i #E95420, preklop #FFFFFF.
+Zadani naglasak je Ubuntu narančasta #E95420. Ikona: podloga #2C2C2C, pisma #9A9A9A i #E95420 (80 % veličine), preklopi tamnosivi.
 Stara VVall-e paleta ostaje u `docs/boje/` samo kao arhiva.

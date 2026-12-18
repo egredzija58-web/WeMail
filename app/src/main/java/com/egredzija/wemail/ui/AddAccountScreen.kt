@@ -24,8 +24,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -80,7 +80,7 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
         HeaderBar(
             when (step) { 0 -> "Dodaj račun"; 1 -> provider.label; 2 -> "Povezivanje"; else -> "Račun je dodan" },
             "Testna verzija · lažna prijava",
-            start = { if (step != 2) IconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "Natrag") { if (step == 1) step = 0 else back() } }
+            start = { if (step != 2) IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag") { if (step == 1) step = 0 else back() } }
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
@@ -131,7 +131,7 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
                         CircularProgressIndicator(color = wm.accentText)
                         listOf("Povezivanje s poslužiteljem…", "Provjera prijave…", "Preuzimanje mapa…").forEachIndexed { i, t ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (progress > i + 1) Icon(Icons.Outlined.Check, null, tint = wm.accentText, modifier = Modifier.size(18.dp))
+                                if (progress > i + 1) Icon(Icons.Filled.Check, null, tint = wm.accentText, modifier = Modifier.size(18.dp))
                                 else Box(Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(t, color = if (progress >= i + 1) wm.fg else wm.dim, fontSize = 14.sp)

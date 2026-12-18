@@ -24,7 +24,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -133,7 +133,7 @@ fun SearchWindow(
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus))
             }
-            if (query.isNotEmpty()) IconBtn(Icons.Outlined.Close, "Obriši upit") { query = "" }
+            if (query.isNotEmpty()) IconBtn(Icons.Filled.Close, "Obriši upit") { query = "" }
             Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClose).padding(horizontal = 10.dp, vertical = 10.dp)) {
                 Text("Zatvori", color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }

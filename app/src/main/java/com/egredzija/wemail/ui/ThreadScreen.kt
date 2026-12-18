@@ -33,13 +33,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -100,12 +100,11 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     Box(Modifier.fillMaxSize().background(wm.view)) {
         Column(Modifier.fillMaxSize().imePadding()) {
             HeaderBar(conv.subject, "${conv.messages.size} ${if (conv.messages.size == 1) "poruka" else "poruka"} · ${acc?.name ?: ""}",
-                start = { IconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "Natrag", onClick = back) },
+                start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = back) },
                 end = { IconBtn(Icons.Outlined.Archive, "Arhiviraj razgovor") { store.updateConv(conv.id) { it.copy(folder = "archive") }; back() } })
-            Box(Modifier.fillMaxWidth().background(wm.header).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
+            Box(Modifier.fillMaxWidth().background(wm.bg).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
                 Segmented(listOf("chat" to "Poruke", "full" to "Cijeli mailovi"), if (chat) "chat" else "full") { chat = it == "chat" }
             }
-            Divider()
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth().background(if (chat) (if (wm.dark) wm.view else mix(wm.view, wm.fg, 0.03f)) else wm.bg),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
@@ -313,7 +312,7 @@ private fun Quote(m: Message) {
 private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxSize().background(wm.view).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
-        HeaderBar(conv.subject, "Mail ${idx + 1} od ${conv.messages.size}", start = { IconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "Natrag na razgovor", onClick = onBack) })
+        HeaderBar(conv.subject, "Mail ${idx + 1} od ${conv.messages.size}", start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag na razgovor", onClick = onBack) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onName).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(m.from.name, Color(m.from.color), 44.dp)
@@ -435,13 +434,13 @@ private fun AttachmentViewer(m: Message, index: Int, onIndex: (Int) -> Unit, onC
         Row(Modifier.fillMaxWidth().background(Color(0x59000000)).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             val toast = { Toast.makeText(ctx, "Testna verzija: nema prave datoteke", Toast.LENGTH_SHORT).show() }
-            ViewerBtn(Icons.Outlined.ChevronLeft, "Prethodni prilog", enabled = index > 0) { onIndex(index - 1) }
+            ViewerBtn(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Prethodni prilog", enabled = index > 0) { onIndex(index - 1) }
             ViewerBtn(Icons.Outlined.Share, "Podijeli") { toast() }
             Box(Modifier.size(60.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = "Zatvori pregled", onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Close, "Zatvori pregled", tint = Color.Black)
+                Icon(Icons.Filled.Close, "Zatvori pregled", tint = Color.Black)
             }
             ViewerBtn(Icons.Outlined.Download, "Spremi na uređaj") { toast() }
-            ViewerBtn(Icons.Outlined.ChevronRight, "Sljedeći prilog", enabled = index < m.attachments.size - 1) { onIndex(index + 1) }
+            ViewerBtn(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Sljedeći prilog", enabled = index < m.attachments.size - 1) { onIndex(index + 1) }
         }
     }
 }

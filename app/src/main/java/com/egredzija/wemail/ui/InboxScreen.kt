@@ -44,16 +44,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Drafts
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
@@ -61,7 +61,6 @@ import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -236,7 +235,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             HeaderBar(title, subtitle, subColor,
                 start = {
                     val angle by animateFloatAsState(if (sync.running && sync.mode == SyncMode.BUTTON) 360f else 0f, label = "s")
-                    IconBtn(Icons.Outlined.Sync, "Sinkroniziraj sve račune", modifier = Modifier.rotate(angle)) { sync.start(null, SyncMode.BUTTON) }
+                    IconBtn(Icons.Outlined.Refresh, "Sinkroniziraj sve račune", modifier = Modifier.rotate(angle)) { sync.start(null, SyncMode.BUTTON) }
                 },
                 end = {
                     IconBtn(Icons.Outlined.Search, "Pretraži mailove") { searchOpen = true }
@@ -645,7 +644,7 @@ private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (sync.popupDone) Box(Modifier.size(36.dp).clip(CircleShape).background(fit(ok, Color.White, Color.Black)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
             } else CircularProgressIndicator(Modifier.size(30.dp), color = wm.accentText, strokeWidth = 3.dp)
             Spacer(Modifier.width(12.dp))
             Column {
@@ -658,7 +657,7 @@ private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
                 SolidBadge(a.name, Color(a.color), 20.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(a.name, color = wm.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (a.id in sync.done || sync.popupDone) Icon(Icons.Outlined.Check, "Gotovo", tint = wm.success, modifier = Modifier.size(18.dp))
+                if (a.id in sync.done || sync.popupDone) Icon(Icons.Filled.Check, "Gotovo", tint = wm.success, modifier = Modifier.size(18.dp))
                 else CircularProgressIndicator(Modifier.size(16.dp), color = wm.dim, strokeWidth = 2.dp)
             }
         }
@@ -678,7 +677,7 @@ private fun FolderDrawer(
             Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (single) "Mape · ${list.firstOrNull()?.name ?: ""}" else "Računi i mape", color = wm.fg, fontWeight = FontWeight.Bold,
                     fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconBtn(Icons.Outlined.Close, "Zatvori", onClick = onClose)
+                IconBtn(Icons.Filled.Close, "Zatvori", onClick = onClose)
             }
             Divider()
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp)) {
@@ -695,7 +694,7 @@ private fun FolderDrawer(
                             Text(a.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(a.email, color = wm.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (!single) Icon(Icons.Outlined.ExpandMore, null, tint = wm.dim, modifier = Modifier.rotate(if (isOpen) 180f else 0f))
+                        if (!single) Icon(Icons.Filled.KeyboardArrowDown, null, tint = wm.dim, modifier = Modifier.rotate(if (isOpen) 180f else 0f))
                     }
                     val shown = if (isOpen) FOLDERS else FOLDERS.filter { it.first in a.pinnedFolders }
                     shown.forEach { (id, name, icon) ->
@@ -766,7 +765,7 @@ private fun ConvMenu(c: Conversation, modifier: Modifier, onPin: () -> Unit, onS
                 }
             }
         }
-        MenuItem(if (c.muted) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
+        MenuItem(if (c.muted) Icons.Outlined.NotificationsNone else Icons.Outlined.NotificationsOff,
             if (c.muted) "Uključi obavijesti" else "Utišaj razgovor (bez obavijesti)", wm.fg, onMute)
         MenuItem(Icons.Outlined.Delete, "Obriši razgovor", wm.error, onDelete)
     }
