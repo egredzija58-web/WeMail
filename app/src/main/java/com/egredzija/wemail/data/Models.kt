@@ -89,7 +89,7 @@ data class ListLook(
 data class Settings(
     val family: ThemeFamily = ThemeFamily.ORANGE_EGRO,
     val mode: ThemeMode = ThemeMode.SYSTEM,
-    val accent: String = "auto",
+    val accent: String = "ubuntu",
     val list: ListLook = ListLook(),
     val syncOnLaunch: Boolean = true,
     /** 0 = ručno. */
@@ -102,7 +102,7 @@ data class Settings(
 
 const val MAX_ACCOUNTS = 3
 
-/** Boje računa i kartica: VVall-e paleta oznaka. */
+/** Zadane boje računa, redom kako se dodaju (kao u gWorku). */
 val ACCOUNT_COLORS = listOf(
-    0xFFFF7800, 0xFF3584E4, 0xFF33D17A, 0xFFE01B24, 0xFF33C7DE, 0xFFC061CB, 0xFFF6D32D, 0xFFFF4FA3, 0xFF5E5C64
+    0xFF3584E4, 0xFFE95420, 0xFF2EC27E, 0xFF9141AC, 0xFFE62D42, 0xFF2190A4, 0xFFC88800, 0xFFD56199, 0xFF6F8396
 )

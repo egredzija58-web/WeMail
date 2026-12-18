@@ -119,8 +119,8 @@ val FOLDERS: List<Triple<String, String, ImageVector>> = listOf(
 )
 
 val SHADES: List<Pair<Long?, String>> = listOf(
-    null to "Bez sjenčanja", 0xFFF6D32D to "Žuta", 0xFFFF7800 to "Narančasta", 0xFFE01B24 to "Crvena",
-    0xFF33D17A to "Zelena", 0xFF33C7DE to "Cijan", 0xFF3584E4 to "Plava", 0xFFC061CB to "Ljubičasta"
+    null to "Bez sjenčanja", 0xFFC88800 to "Žuta", 0xFFE95420 to "Narančasta", 0xFFE62D42 to "Crvena",
+    0xFF3A944A to "Zelena", 0xFF2190A4 to "Tirkizna", 0xFF3584E4 to "Plava", 0xFF9141AC to "Ljubičasta"
 )
 
 private const val PULL_GO = 56f
@@ -253,7 +253,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             val tabs = listOf<Account?>(null) + accounts
             val activeIdx = tabs.indexOfFirst { it?.id == tab }.coerceAtLeast(0)
             val selColor = tabAcc?.let { wm.text(Color(it.color)) }
-            val trayBg = if (wm.dark) mix(wm.view, Color.White, 0.07f) else mix(wm.view, wm.fg, 0.1f)
+            val trayBg = wm.bg
             val lastIdx = tabs.size - 1
             Column(
                 Modifier.weight(1f).fillMaxWidth().background(trayBg).drawWithContent {
@@ -400,14 +400,14 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         deleted?.let { d ->
             Row(
                 Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 72.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp)).background(if (wm.dark) Color(0xFFF2F2F2) else Color(0xFF2E2E32))
+                    .clip(RoundedCornerShape(14.dp)).background(wm.toast)
                     .padding(start = 16.dp, end = 6.dp).height(48.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Obrisano: ${d.subject}", color = if (wm.dark) Color(0xFF1B1B1F) else Color.White, fontSize = 14.sp,
+                Text("Obrisano: ${d.subject}", color = Color.White, fontSize = 14.sp,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { store.restoreConv(d); deleted = null }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text("Poništi", color = if (wm.dark) fit(wm.accent, Color(0xFFF2F2F2), Color.Black) else fit(wm.accent, Color(0xFF2E2E32), Color.White),
+                    Text("Poništi", color = fit(wm.accent, wm.toast, Color.White),
                         fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
@@ -497,7 +497,7 @@ private fun MailRow(
 
     // Pročitani su malo uvučeni, da tamni rub liste ide neprekinuto od vrha do dna.
     val sideInset = if (rounded) 8.dp else if (faded) 5.dp else 0.dp
-    Box(Modifier.fillMaxWidth().padding(horizontal = sideInset).clip(shape).background(Color(0xFFC01C28))) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = sideInset).clip(shape).background(wm.errorBg)) {
         Box(Modifier.matchParentSize()) {
             Box(
                 Modifier.align(Alignment.CenterEnd).width(88.dp).fillMaxHeight().clickable(onClickLabel = "Obriši", role = Role.Button, onClick = onDelete),
@@ -638,9 +638,9 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
     val wm = LocalWm.current
-    val ok = if (wm.dark) Color(0xFF2EC27E) else Color(0xFF26A269)
+    val ok = wm.successBg
     Column(
-        Modifier.width(280.dp).clip(RoundedCornerShape(16.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(16.dp)).padding(16.dp),
+        Modifier.width(280.dp).clip(RoundedCornerShape(16.dp)).background(wm.popover).border(1.dp, wm.border, RoundedCornerShape(16.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -658,7 +658,7 @@ private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
                 SolidBadge(a.name, Color(a.color), 20.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(a.name, color = wm.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (a.id in sync.done || sync.popupDone) Icon(Icons.Outlined.Check, "Gotovo", tint = fit(ok, wm.card, if (wm.dark) Color.White else Color.Black), modifier = Modifier.size(18.dp))
+                if (a.id in sync.done || sync.popupDone) Icon(Icons.Outlined.Check, "Gotovo", tint = wm.success, modifier = Modifier.size(18.dp))
                 else CircularProgressIndicator(Modifier.size(16.dp), color = wm.dim, strokeWidth = 2.dp)
             }
         }
@@ -739,7 +739,7 @@ private fun FolderDrawer(
 @Composable
 private fun ConvMenu(c: Conversation, modifier: Modifier, onPin: () -> Unit, onShade: (Long?) -> Unit, onMute: () -> Unit, onDelete: () -> Unit) {
     val wm = LocalWm.current
-    Column(modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.card).padding(8.dp)) {
+    Column(modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.popover).padding(8.dp)) {
         Column(Modifier.padding(12.dp)) {
             Text(c.subject, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(c.participants.first().name + if (c.group) " · grupni razgovor" else "", color = wm.dim, fontSize = 13.sp)
@@ -768,7 +768,7 @@ private fun ConvMenu(c: Conversation, modifier: Modifier, onPin: () -> Unit, onS
         }
         MenuItem(if (c.muted) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
             if (c.muted) "Uključi obavijesti" else "Utišaj razgovor (bez obavijesti)", wm.fg, onMute)
-        MenuItem(Icons.Outlined.Delete, "Obriši razgovor", fit(Color(0xFFE01B24), wm.card, if (wm.dark) Color.White else Color.Black), onDelete)
+        MenuItem(Icons.Outlined.Delete, "Obriši razgovor", wm.error, onDelete)
     }
 }
 

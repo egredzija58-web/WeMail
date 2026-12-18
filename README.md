@@ -12,7 +12,7 @@ Ova verzija nema pravu e-poštu. Služi za isprobavanje izgleda i ponašanja:
 - **Automatska sinkronizacija** (Postavke → Sinkronizacija) svaki put doda jedan lažni mail i pošalje obavijest.
 - Kartice računa na dnu, prikvačeni razgovori, sjenčanje, utišavanje, brisanje povlačenjem ulijevo.
 - Razgovor kao poruke ili kao cijeli mailovi, odgovor samo jednoj osobi, pregled priloga u aplikaciji.
-- Postavke izgleda (teme gray-orange / dark-green, svijetla / tamna, boja isticanja), izgled liste, obavijesti po računu i noćni mod.
+- Postavke izgleda (sustav / svijetla / tamna, boja naglaska kao u GNOME-u), izgled liste, obavijesti po računu i noćni mod.
 
 Svaki novi build testne verzije dobiva sljedeći broj: 0.0.2, 0.0.3 … do 0.0.99.
 Kad se ukloni testni dio i doda prava e-pošta, verzija prelazi na **0.1**.
@@ -28,6 +28,7 @@ Za 0.1 se radi novi ključ koji se drži u GitHub secretu, nikad u repozitoriju.
 
 ## Boje
 
-Sve boje, od ikone do cijele aplikacije, dolaze iz VVall-e palete u `docs/boje/` (`vvalle_boje.json` je izvor).
-Zadana tema je **gray-orange** (VVall-e orange_egro), druga je **dark-green** (egro_green); svijetle verzije izvedene su iz istih tonova, s jačim kontrastom.
-Logo koristi `brand_orange` (#e95420) i `accent_lo` na pozadini `bg`.
+Boje su iste kao u gWorku (od 0.1.51): **svijetla = GNOME Adwaita**, **tamna = Ubuntu Yaru dark**, izbor Sustav / Svijetla / Tamna.
+Boja naglaska radi kao u GNOME-u: odabrana boja je podloga, a tekst i ikone koriste njezinu tamniju (svijetla tema) ili svjetliju (tamna tema) inačicu.
+Zadani naglasak je Ubuntu narančasta #E95420. Ikona: podloga #2C2C2C, pisma #9A9A9A i #E95420, preklop #FFFFFF.
+Stara VVall-e paleta ostaje u `docs/boje/` samo kao arhiva.

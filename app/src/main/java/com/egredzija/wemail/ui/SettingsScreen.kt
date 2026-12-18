@@ -58,7 +58,6 @@ import com.egredzija.wemail.data.ListLook
 import com.egredzija.wemail.data.MAX_ACCOUNTS
 import com.egredzija.wemail.data.NotifMode
 import com.egredzija.wemail.data.Store
-import com.egredzija.wemail.data.ThemeFamily
 import com.egredzija.wemail.data.ThemeMode
 import com.egredzija.wemail.sync.SyncWorker
 
@@ -117,16 +116,14 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             GroupTitle("Izgled")
             BoxedList {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tema", color = wm.fg, fontSize = 15.sp)
-                    Segmented(ThemeFamily.entries.map { it.name to it.label }, s.family.name) { v -> store.settings { it.copy(family = ThemeFamily.valueOf(v), accent = "auto") } }
-                    Text("Stil", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text("Stil", color = wm.fg, fontSize = 15.sp)
                     Segmented(ThemeMode.entries.map { it.name to it.label }, s.mode.name) { v -> store.settings { it.copy(mode = ThemeMode.valueOf(v)) } }
-                    Text("Boja isticanja", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
-                    val set = accentsFor(s.family)
-                    val cur = set.find { it.first == s.accent }?.first ?: set.first().first
+                    Text("Boja naglaska", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                    val cur = ACCENTS.find { it.key == s.accent } ?: ACCENTS.first()
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        set.forEach { (k, c) -> ColorDot(Color(c), k == cur) { store.settings { it.copy(accent = k) } } }
+                        ACCENTS.forEach { ac -> ColorDot(Color(ac.bg), ac.key == cur.key) { store.settings { it.copy(accent = ac.key) } } }
                     }
+                    Text(cur.name, color = wm.dim, fontSize = 12.sp)
                 }
             }
 
@@ -210,12 +207,12 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 ActionRow("Obriši sve lažne mailove", "Računi ostaju") { store.update { it.copy(conversations = emptyList()) } }
             }
             Spacer(Modifier.height(20.dp))
-            val danger = Color(0xFFE01B24)
+            val danger = wm.errorBg
             val dangerBg = mix(wm.card, danger, if (wm.dark) 0.2f else 0.1f)
             Box(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp)).background(dangerBg)
                 .clickable(role = Role.Button) { if (confirmReset) { store.resetSettings(); SyncWorker.schedule(ctx, store.value.settings); confirmReset = false } else confirmReset = true },
                 contentAlignment = Alignment.Center) {
-                Text(if (confirmReset) "Dodirni još jednom za potvrdu" else "Poništi sve postavke", color = fit(danger, dangerBg, if (wm.dark) Color.White else Color.Black),
+                Text(if (confirmReset) "Dodirni još jednom za potvrdu" else "Poništi sve postavke", color = wm.error,
                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
             Text("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi i mailovi ostaju.",
@@ -271,7 +268,7 @@ private fun ListPreview(L: ListLook) {
 private fun ColorDot(c: Color, on: Boolean, onClick: () -> Unit) {
     val wm = LocalWm.current
     Box(Modifier.size(32.dp).clip(CircleShape).border(2.dp, if (on) wm.fg else Color.Transparent, CircleShape).padding(3.dp).clip(CircleShape)
-        .background(fit(c, Color.White, Color.Black)).clickable(role = Role.RadioButton, onClick = onClick), contentAlignment = Alignment.Center) {
+        .background(c).clickable(role = Role.RadioButton, onClick = onClick), contentAlignment = Alignment.Center) {
         if (on) Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
     }
 }

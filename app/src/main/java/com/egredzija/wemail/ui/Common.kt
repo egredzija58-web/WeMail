@@ -67,11 +67,11 @@ val CenteredText = androidx.compose.ui.text.TextStyle(
     textAlign = TextAlign.Center
 )
 
-// VVall-e: brand_orange (logo), accent_lo, bg, startup_veil
+// Ikona kao u gWorku: podloga #2C2C2C, trake #FFFFFF, #9A9A9A, #E95420
 val ORANGE = Color(0xFFE95420)
-val ORANGE_BACK = Color(0xFF934428)
-val TILE = Color(0xFF18191C)
-val SPLASH_BG = Color(0xFF0E0F11)
+val ORANGE_BACK = Color(0xFF9A9A9A)
+val TILE = Color(0xFF2C2C2C)
+val ICON_WHITE = Color(0xFFFFFFFF)
 
 @Composable
 fun AppIcon(size: Dp, modifier: Modifier = Modifier) {
@@ -79,31 +79,32 @@ fun AppIcon(size: Dp, modifier: Modifier = Modifier) {
         // Isti crtež kao ikona aplikacije (koordinate 0–108), povećan za cijelu pločicu.
         Canvas(Modifier.requiredSize(size * 1.5f)) {
             val k = this.size.width / 108f
-            fun flap(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, w: Float) =
-                drawPath(Path().apply { moveTo(x1 * k, y1 * k); lineTo(x2 * k, y2 * k); lineTo(x3 * k, y3 * k) }, TILE,
+            fun flap(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, w: Float, c: Color = TILE) =
+                drawPath(Path().apply { moveTo(x1 * k, y1 * k); lineTo(x2 * k, y2 * k); lineTo(x3 * k, y3 * k) }, c,
                     style = Stroke(width = w * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawRoundRect(ORANGE_BACK, Offset(34 * k, 30 * k), Size(50 * k, 34 * k), CornerRadius(7 * k))
             flap(38f, 35f, 59f, 49f, 80f, 35f, 4f)
             drawRoundRect(ORANGE, Offset(24 * k, 44 * k), Size(54 * k, 36 * k), CornerRadius(8 * k))
-            flap(28.5f, 49f, 51f, 65f, 73.5f, 49f, 5f)
+            flap(28.5f, 49f, 51f, 65f, 73.5f, 49f, 5f, ICON_WHITE)
         }
     }
 }
 
 @Composable
 fun SplashScreen() {
+    val wm = LocalWm.current
     Column(
-        Modifier.fillMaxSize().background(SPLASH_BG),
+        Modifier.fillMaxSize().background(if (wm.dark) Color(0xFF1D1D1D) else Color(0xFFFAFAFB)),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AppIcon(132.dp)
         Spacer(Modifier.height(22.dp))
         Row {
-            Text("We", color = Color(0xFFE7E2DC), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("We", color = wm.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Mail", color = ORANGE, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        Text("${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija", color = Color(0xFF9B958E), fontSize = 12.sp)
+        Text("${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija", color = wm.dim, fontSize = 12.sp)
     }
 }
 

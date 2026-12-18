@@ -119,7 +119,7 @@ fun SearchWindow(
 
     val maxH = (LocalConfiguration.current.screenHeightDp * 0.72f).dp
     Column(
-        modifier.padding(horizontal = 8.dp).fillMaxWidth().heightIn(max = maxH).clip(RoundedCornerShape(16.dp)).background(wm.card)
+        modifier.padding(horizontal = 8.dp).fillMaxWidth().heightIn(max = maxH).clip(RoundedCornerShape(16.dp)).background(wm.popover)
             .border(1.dp, wm.border, RoundedCornerShape(16.dp))
     ) {
         // Polje za upis

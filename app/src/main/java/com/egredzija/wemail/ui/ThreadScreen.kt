@@ -149,7 +149,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         askFor?.let { p ->
             Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { askFor = null })
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.card).padding(16.dp),
+                Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(wm.popover).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Avatar(p.name, Color(p.color), 48.dp)

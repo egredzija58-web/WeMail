@@ -173,7 +173,7 @@ class Store(context: Context) {
     private fun decSettings(o: JSONObject) = Settings(
         runCatching { ThemeFamily.valueOf(o.getString("family")) }.getOrDefault(ThemeFamily.ORANGE_EGRO),
         runCatching { ThemeMode.valueOf(o.getString("mode")) }.getOrDefault(ThemeMode.SYSTEM),
-        o.optString("accent", "auto"),
+        o.optString("accent", "ubuntu"),
         ListLook(o.optString("lStyle", "standard"), o.optString("lGap", "none"), o.optString("lDiv", "line"),
             o.optString("lIcon", "medium"), o.optString("lShape", "circle")),
         o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),

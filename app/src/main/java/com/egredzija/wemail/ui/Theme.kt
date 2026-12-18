@@ -10,31 +10,48 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.egredzija.wemail.data.Settings
-import com.egredzija.wemail.data.ThemeFamily
 import com.egredzija.wemail.data.ThemeMode
 
-/** Boje teme. Izvor: VVall-e paleta (orange_egro, egro_green); svijetle verzije izvedene iz istih tonova. */
+/**
+ * Boje kao u gWorku (od 0.1.51): svijetla = GNOME Adwaita, tamna = Ubuntu Yaru dark.
+ * Naglasak radi kao u GNOME-u: odabrana boja je podloga, a za tekst i ikone koristi se njezina svjetlija/tamnija inačica.
+ */
 data class WmColors(
     val dark: Boolean,
-    val bg: Color, val view: Color, val header: Color, val card: Color,
+    /** pozadina prozora */ val bg: Color,
+    /** liste i kartice */ val view: Color,
+    /** gornja i donja traka */ val header: Color,
+    /** kartice, izbornici, prozori */ val card: Color,
     val fg: Color, val dim: Color, val border: Color,
-    val accent: Color, val accentFill: Color, val accentText: Color
+    /** podloga naglaska */ val accent: Color,
+    val accentFill: Color,
+    /** naglasak za tekst i ikone */ val accentText: Color,
+    val faint: Color = dim,
+    val popover: Color = card,
+    val error: Color = Color.Red, val errorBg: Color = Color.Red,
+    val success: Color = Color.Green, val successBg: Color = Color.Green,
+    val warningBg: Color = Color.Yellow,
+    /** tamna obavijest na dnu (npr. „Poništi”) */ val toast: Color = Color.DarkGray
 ) {
-    fun soft(c: Color, base: Color = view) = mix(c, base, if (dark) 0.78f else 0.8f)
-    // U svijetlom načinu jači kontrast (6:1) radi lakše orijentacije.
-    fun text(c: Color, base: Color = view) = if (dark) fit(c, base, Color.White) else fit(c, base, Color.Black, 6f)
+    fun soft(c: Color, base: Color = view) = mix(c, base, if (dark) 0.78f else 0.84f)
+    fun text(c: Color, base: Color = view) = fit(c, base, if (dark) Color.White else Color.Black)
 }
 
-/** VVall-e paleta oznaka; koristi se za boju isticanja, račune i sjenčanje. */
-val VV_TAGS = listOf(
-    "orange" to 0xFFFF7800, "red" to 0xFFE01B24, "yellow" to 0xFFF6D32D, "green" to 0xFF33D17A,
-    "cyan" to 0xFF33C7DE, "blue" to 0xFF3584E4, "purple" to 0xFFC061CB, "pink" to 0xFFFF4FA3
+/** Boje naglaska: ključ, naziv, podloga, tekst u svijetloj, tekst u tamnoj. */
+data class Accent(val key: String, val name: String, val bg: Long, val light: Long, val dark: Long)
+
+val ACCENTS = listOf(
+    Accent("ubuntu", "Ubuntu narančasta", 0xFFE95420, 0xFFB71F00, 0xFFFF9A6A),
+    Accent("blue", "Plava", 0xFF3584E4, 0xFF0461BE, 0xFF81D0FF),
+    Accent("teal", "Tirkizna", 0xFF2190A4, 0xFF007184, 0xFF7BDFF4),
+    Accent("green", "Zelena", 0xFF3A944A, 0xFF15772E, 0xFF8DE698),
+    Accent("yellow", "Žuta", 0xFFC88800, 0xFF905300, 0xFFFFC057),
+    Accent("orange", "Narančasta", 0xFFED5B00, 0xFFB62200, 0xFFFF9C5B),
+    Accent("red", "Crvena", 0xFFE62D42, 0xFFC00023, 0xFFFF888C),
+    Accent("pink", "Ružičasta", 0xFFD56199, 0xFFA2326C, 0xFFFFA0D8),
+    Accent("purple", "Ljubičasta", 0xFF9141AC, 0xFF8939A4, 0xFFFBA7FF),
+    Accent("slate", "Škriljevac", 0xFF6F8396, 0xFF526678, 0xFFBBD1E5)
 )
-
-private fun themeAccent(f: ThemeFamily) = if (f == ThemeFamily.EGRO_GREEN) 0xFF1D6B3C else 0xFFBC5A34
-
-/** Prva je zadana boja teme, zatim boje oznaka. */
-fun accentsFor(f: ThemeFamily) = listOf("auto" to themeAccent(f)) + VV_TAGS
 
 fun mix(a: Color, b: Color, k: Float) = Color(
     a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k, 1f
@@ -56,22 +73,26 @@ fun fit(c: Color, bg: Color, to: Color, ratio: Float = 4.5f): Color {
 
 fun wmColors(s: Settings, systemDark: Boolean): WmColors {
     val dark = when (s.mode) { ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-    val green = s.family == ThemeFamily.EGRO_GREEN
-    val set = accentsFor(s.family)
-    val a = Color(set.find { it.first == s.accent }?.second ?: set.first().second)
-    // bg (podloga postavki), view (lista), header (trake), card (kartice, izbornici), fg, dim, border
-    val base = if (green) {
-        if (dark) listOf(0xFF09090A, 0xFF0F1011, 0xFF17181A, 0xFF17181A, 0xFFE2E6E1, 0xFF8A918B, 0xFF26292B)
-        else listOf(0xFFDDE3DE, 0xFFF7F9F7, 0xFFE6ECE7, 0xFFFFFFFF, 0xFF161B18, 0xFF4C5550, 0xFFBCC7BF)
+    val ac = ACCENTS.find { it.key == s.accent } ?: ACCENTS.first()
+    val a = Color(ac.bg)
+    return if (dark) {
+        val card = Color(0xFF363636)
+        WmColors(
+            true, bg = Color(0xFF2C2C2C), view = card, header = Color(0xFF242424), card = card,
+            fg = Color(0xFFF7F7F7), dim = Color(0xFFABABAB), border = mix(card, Color.White, 0.08f),
+            accent = a, accentFill = a, accentText = Color(ac.dark), faint = Color(0xFF7B7B7B), popover = Color(0xFF1D1D1D),
+            error = Color(0xFFF0596B), errorBg = Color(0xFFC7162B), success = Color(0xFF5BD06E), successBg = Color(0xFF0E8420),
+            warningBg = Color(0xFFF99B11), toast = Color(0xFF1D1D1D)
+        )
     } else {
-        if (dark) listOf(0xFF121315, 0xFF18191C, 0xFF24262A, 0xFF24262A, 0xFFE7E2DC, 0xFF9B958E, 0xFF34373D)
-        else listOf(0xFFE6E0D8, 0xFFFAF7F3, 0xFFEDE6DE, 0xFFFFFFFF, 0xFF1E1A17, 0xFF574F48, 0xFFC9BFB3)
-    }.map { Color(it) }
-    return WmColors(
-        dark, base[0], base[1], base[2], base[3], base[4], base[5], base[6],
-        a, fit(a, Color(0xFFFFF6EE), Color.Black, if (dark) 4.5f else 5f),
-        if (dark) fit(a, base[1], Color.White) else fit(a, base[1], Color.Black, 6f)
-    )
+        WmColors(
+            false, bg = Color(0xFFFAFAFB), view = Color.White, header = Color.White, card = Color.White,
+            fg = Color(0xFF323235), dim = Color(0xFF6B6B6F), border = mix(Color.White, Color(0xFF000006), 0.07f),
+            accent = a, accentFill = a, accentText = Color(ac.light), faint = Color(0xFF929296), popover = Color.White,
+            error = Color(0xFFC01C28), errorBg = Color(0xFFE01B24), success = Color(0xFF1B7A4F), successBg = Color(0xFF2EC27E),
+            warningBg = Color(0xFFE5A50A), toast = Color(0xFF3D3D40)
+        )
+    }
 }
 
 val LocalWm = staticCompositionLocalOf { wmColors(Settings(), false) }

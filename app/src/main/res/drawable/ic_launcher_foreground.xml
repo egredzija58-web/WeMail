@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ikona D: dva pisma (svi računi na jednom mjestu), narančasti tonovi na tamnosivoj pločici. -->
+<!-- Ikona D: dva pisma (svi računi na jednom mjestu), gWork boje ikone: #FFFFFF, #9A9A9A, #E95420 na #2C2C2C. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- stražnje pismo, VVall-e accent_lo -->
+    <!-- stražnje pismo, siva #9A9A9A -->
     <path
-        android:fillColor="#934428"
+        android:fillColor="#9A9A9A"
         android:pathData="M41,30h36a7,7 0,0 1,7 7v20a7,7 0,0 1,-7 7h-36a7,7 0,0 1,-7 -7v-20a7,7 0,0 1,7 -7z" />
     <path
-        android:strokeColor="#18191C"
+        android:strokeColor="#2C2C2C"
         android:strokeWidth="4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:fillColor="#00000000"
         android:pathData="M38,35L59,49L80,35" />
-    <!-- prednje pismo, VVall-e brand_orange -->
+    <!-- prednje pismo, narančasta #E95420 -->
     <path
         android:fillColor="#E95420"
         android:pathData="M32,44h38a8,8 0,0 1,8 8v20a8,8 0,0 1,-8 8h-38a8,8 0,0 1,-8 -8v-20a8,8 0,0 1,8 -8z" />
     <path
-        android:strokeColor="#18191C"
+        android:strokeColor="#FFFFFF"
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
