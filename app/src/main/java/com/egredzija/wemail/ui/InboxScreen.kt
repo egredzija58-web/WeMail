@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -323,8 +324,9 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(wm.view, wm.fg, 0.07f)).padding(horizontal = 12.dp, vertical = 3.dp))
                                         }
                                     }
-                                    items(list, key = { it.id }) { c ->
+                                    itemsIndexed(list, key = { _, it -> it.id }) { i, c ->
                                         MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id, faded = key == "read",
+                                            roundTop = key == "read" && i == 0, roundBottom = key == "read" && i == list.lastIndex,
                                             onSwipe = { open -> swipeOpen = if (open) c.id else null },
                                             onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
                                             onLong = { swipeOpen = null; menuFor = c.id },
@@ -451,7 +453,7 @@ private fun EmptyAccounts(onAdd: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MailRow(
-    c: Conversation, acc: Account?, showAcct: Boolean, look: com.egredzija.wemail.data.ListLook, swiped: Boolean, faded: Boolean = false,
+    c: Conversation, acc: Account?, showAcct: Boolean, look: com.egredzija.wemail.data.ListLook, swiped: Boolean, faded: Boolean = false, roundTop: Boolean = false, roundBottom: Boolean = false,
     onSwipe: (Boolean) -> Unit, onOpen: () -> Unit, onLong: () -> Unit, onDelete: () -> Unit, onUnpin: () -> Unit, onUnmute: () -> Unit
 ) {
     val wm = LocalWm.current
@@ -466,7 +468,12 @@ private fun MailRow(
     val base = if (rounded) (if (wm.dark) mix(wm.view, Color.White, 0.06f) else mix(wm.view, wm.fg, 0.035f)) else wm.view
     val readBase = if (faded) (if (wm.dark) mix(base, Color.White, 0.05f) else mix(base, wm.fg, 0.035f)) else base
     val bg = c.shade?.let { mix(readBase, Color(it), if (wm.dark) 0.22f else 0.16f) } ?: readBase
-    val shape = if (rounded) RoundedCornerShape(14.dp) else RectangleShape
+    val inner = 10.dp
+    val shape = if (rounded) RoundedCornerShape(14.dp)
+        else if (faded) RoundedCornerShape(
+            topStart = if (roundTop) inner else 0.dp, topEnd = if (roundTop) inner else 0.dp,
+            bottomStart = if (roundBottom) inner else 0.dp, bottomEnd = if (roundBottom) inner else 0.dp
+        ) else RectangleShape
     val lineColor = if (look.divider == "color") wm.text(accColor) else wm.border
     val iconSize = when (look.iconSize) { "small" -> 32.dp; "large" -> 48.dp; else -> 40.dp }
     val last = c.last
