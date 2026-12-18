@@ -125,13 +125,14 @@ class Store(context: Context) {
 
     private fun encAcc(a: Account) = JSONObject().put("id", a.id).put("name", a.name).put("email", a.email)
         .put("provider", a.provider.name).put("color", a.color).put("notif", a.notif.name)
-        .put("pinned", JSONArray(a.pinnedFolders.toList()))
+        .put("pinned", JSONArray(a.pinnedFolders.toList())).put("fOpen", a.foldersOpen)
 
     private fun decAcc(o: JSONObject) = Account(
         o.getString("id"), o.getString("name"), o.getString("email"),
         runCatching { Provider.valueOf(o.getString("provider")) }.getOrDefault(Provider.IMAP),
         o.getLong("color"), runCatching { NotifMode.valueOf(o.getString("notif")) }.getOrDefault(NotifMode.SYSTEM),
-        o.optJSONArray("pinned").strs().toSet()
+        o.optJSONArray("pinned").strs().toSet(),
+        o.optBoolean("fOpen", true)
     )
 
     private fun encPerson(p: Person) = JSONObject().put("n", p.name).put("e", p.email).put("c", p.color)

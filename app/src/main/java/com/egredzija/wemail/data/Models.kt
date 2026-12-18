@@ -24,7 +24,9 @@ data class Account(
     val provider: Provider,
     val color: Long,
     val notif: NotifMode = NotifMode.SYSTEM,
-    val pinnedFolders: Set<String> = setOf("inbox")
+    val pinnedFolders: Set<String> = setOf("inbox"),
+    /** Jesu li mape računa otvorene u bočnom izborniku (pamti se). */
+    val foldersOpen: Boolean = true
 )
 
 enum class AttKind(val ext: String) { IMAGE("JPG"), PNG("PNG"), VIDEO("MP4"), PDF("PDF"), DOC("DOCX"), SHEET("XLSX"), ZIP("ZIP") }

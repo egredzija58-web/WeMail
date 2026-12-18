@@ -57,6 +57,15 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+/** Tekst bez dodatnog razmaka fonta, da slova i brojevi stoje točno u sredini kruga. */
+val CenteredText = androidx.compose.ui.text.TextStyle(
+    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
+    ),
+    textAlign = TextAlign.Center
+)
+
 val ORANGE = Color(0xFFF28C28)
 val TILE = Color(0xFF2E3136)
 val SPLASH_BG = Color(0xFF24262B)
@@ -149,14 +158,16 @@ fun Avatar(letter: String, color: Color, size: Dp, shape: Shape = CircleShape, m
     val wm = LocalWm.current
     val bg = wm.soft(color)
     Box(modifier.size(size).clip(shape).background(bg), contentAlignment = Alignment.Center) {
-        Text(letter.take(1).uppercase(), color = wm.text(color, bg), fontWeight = FontWeight.Bold, fontSize = (size.value * 0.38f).sp)
+        Text(letter.take(1).uppercase(), color = wm.text(color, bg), fontWeight = FontWeight.Bold, fontSize = (size.value * 0.4f).sp,
+            lineHeight = (size.value * 0.4f).sp, style = CenteredText)
     }
 }
 
 @Composable
 fun SolidBadge(letter: String, color: Color, size: Dp) {
     Box(Modifier.size(size).clip(CircleShape).background(fit(color, Color.White, Color.Black)), contentAlignment = Alignment.Center) {
-        Text(letter.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.45f).sp)
+        Text(letter.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.5f).sp,
+            lineHeight = (size.value * 0.5f).sp, style = CenteredText)
     }
 }
 

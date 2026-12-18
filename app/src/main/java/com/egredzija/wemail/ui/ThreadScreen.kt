@@ -90,7 +90,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             HeaderBar(conv.subject, "${conv.messages.size} ${if (conv.messages.size == 1) "poruka" else "poruka"} · ${acc?.name ?: ""}",
                 start = { IconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "Natrag", onClick = back) },
                 end = { IconBtn(Icons.Outlined.Archive, "Arhiviraj razgovor") { store.updateConv(conv.id) { it.copy(folder = "archive") }; back() } })
-            Box(Modifier.fillMaxWidth().background(wm.header).padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+            Box(Modifier.fillMaxWidth().background(wm.header).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
                 Segmented(listOf("chat" to "Poruke", "full" to "Cijeli mailovi"), if (chat) "chat" else "full") { chat = it == "chat" }
             }
             Divider()

@@ -335,18 +335,18 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                                if (acc == null) Icon(Icons.Outlined.Inbox, null, tint = if (on) wm.text(c) else wm.dim, modifier = Modifier.size(16.dp))
-                                else SolidBadge(acc.name, c, 18.dp)
+                                if (acc == null) Icon(Icons.Outlined.Inbox, null, tint = if (on) wm.text(c) else wm.dim, modifier = Modifier.size(20.dp))
+                                else SolidBadge(acc.name, c, 22.dp)
                                 Spacer(Modifier.width(6.dp))
                                 Text(acc?.name ?: state.settings.allTabName, color = if (on) wm.text(c) else wm.dim, fontSize = 13.sp,
                                     fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (n > 0 && !on) {
                                 Box(
-                                    Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 6.dp).height(15.dp).widthIn(min = 15.dp)
-                                        .clip(RoundedCornerShape(8.dp)).background(fit(c, Color.White, Color.Black)).padding(horizontal = 4.dp),
+                                    Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 5.dp).height(20.dp).widthIn(min = 20.dp)
+                                        .clip(RoundedCornerShape(10.dp)).background(fit(c, Color.White, Color.Black)).padding(horizontal = 5.dp),
                                     contentAlignment = Alignment.Center
-                                ) { Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                ) { Text("$n", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, style = CenteredText) }
                             }
                         }
                     }
@@ -625,7 +625,6 @@ private fun FolderDrawer(
     onPick: (String, String) -> Unit, onSettings: () -> Unit, onClose: () -> Unit
 ) {
     val wm = LocalWm.current
-    val open = remember { mutableStateMapOf<String, Boolean>() }
     val single = tab != null
     val list = accounts.filter { !single || it.id == tab }
     BoxWithConstraints(Modifier.fillMaxHeight()) {
@@ -638,10 +637,10 @@ private fun FolderDrawer(
             Divider()
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp)) {
                 list.forEach { a ->
-                    val isOpen = single || open[a.id] == true || (open[a.id] == null && a == accounts.firstOrNull())
+                    val isOpen = single || a.foldersOpen
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .then(if (single) Modifier else Modifier.clickable { open[a.id] = !isOpen }).padding(horizontal = 8.dp, vertical = 10.dp),
+                            .then(if (single) Modifier else Modifier.clickable { store.updateAccount(a.id) { it.copy(foldersOpen = !it.foldersOpen) } }).padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SolidBadge(a.name, Color(a.color), 28.dp)
