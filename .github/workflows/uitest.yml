@@ -2,12 +2,16 @@ name: UI test
 
 on:
   workflow_dispatch:
+  # Pokreće se pushom čija poruka sadrži [uitest].
+  push:
+    branches: ['wemail-*']
 
 permissions:
   contents: write
 
 jobs:
   emulator:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[uitest]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
