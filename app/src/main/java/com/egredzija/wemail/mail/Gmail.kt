@@ -405,10 +405,11 @@ object MailSync {
                             val api = GmailApi(token(ctx, store, acc))
                             val q = buildString {
                                 val v = query.trim().replace("\"", "")
-                                if (v.isNotEmpty()) append(when (field) { "from" -> "from:($v)"; "subject" -> "subject:($v)"; else -> v })
+                                if (v.isNotEmpty()) append(v)
+                                append(when (field) { "inbox" -> " in:inbox"; "sent" -> " in:sent"; "spam" -> " in:spam"; else -> " -in:trash in:anywhere" })
                                 if (unread) append(" is:unread"); if (withAtt) append(" has:attachment"); if (days > 0) append(" newer_than:${days}d")
                             }.trim()
-                            if (q.isEmpty()) emptyList()
+                            if (query.isBlank() && !unread && !withAtt && days <= 0 && field == "all") emptyList()
                             else api.search(q, 25).mapNotNull { tid -> runCatching { GmailParse.conversation(acc, api.thread(tid)) }.getOrNull() }
                         }
                     }.getOrElse { emptyList() }

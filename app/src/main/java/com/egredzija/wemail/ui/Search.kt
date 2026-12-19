@@ -121,9 +121,16 @@ fun SearchWindow(
         "month" -> now - 30L * 86_400_000
         else -> 0L
     }
-    val filtersOn = account != null || unreadOnly || withAtt || period != "any"
+    val filtersOn = field != "all" || account != null || unreadOnly || withAtt || period != "any"
     val hits: List<Hit> = if (q.isEmpty() && !filtersOn) emptyList() else conversations.asSequence()
         .filter { it.folder != "trash" }
+        // Gdje tražiti: sve, primljeni, poslani ili spam.
+        .filter { c -> when (field) {
+            "inbox" -> c.folder == "inbox" || (c.folder == "archive" && c.messages.any { !it.mine })
+            "sent" -> c.folder == "sent" || c.messages.any { it.mine }
+            "spam" -> c.folder == "spam"
+            else -> true
+        } }
         .filter { scope != "server" || it.id in serverIds }
         .filter { account == null || it.accountId == account }
         .filter { !unreadOnly || it.unread }
@@ -135,9 +142,9 @@ fun SearchWindow(
             val subjHit = fold(c.subject).contains(q)
             val bodyHit = c.messages.lastOrNull { m -> fold(m.body).contains(q) }
             when {
-                (field == "all" || field == "from") && fromHit != null -> Hit(c, t("Pošiljatelj"), fromHit.body)
-                (field == "all" || field == "subject") && subjHit -> Hit(c, t("Tema"), c.last.body)
-                (field == "all" || field == "body") && bodyHit != null -> {
+                fromHit != null -> Hit(c, t("Pošiljatelj"), fromHit.body)
+                subjHit -> Hit(c, t("Tema"), c.last.body)
+                bodyHit != null -> {
                     val i = fold(bodyHit.body).indexOf(q)
                     val start = (i - 30).coerceAtLeast(0)
                     Hit(c, t("Tekst"), (if (start > 0) "…" else "") + bodyHit.body.substring(start))
@@ -190,7 +197,7 @@ fun SearchWindow(
             Text(t("Gdje tražiti"), color = wm.dim, fontSize = 12.sp)
             Segmented(listOf("phone" to t("Telefon"), "server" to t("Poslužitelj"), "both" to t("Oboje")), scope) { scope = it }
             Text(t("Što tražiti"), color = wm.dim, fontSize = 12.sp)
-            Segmented(listOf("all" to t("Sve"), "from" to t("Pošiljatelj"), "subject" to t("Tema"), "body" to t("Tekst")), field) { field = it }
+            Segmented(listOf("all" to t("Sve"), "inbox" to t("Primljeni"), "sent" to t("Poslani"), "spam" to t("Spam")), field) { field = it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(t("Svi računi"), account == null) { account = null }
                 accounts.forEach { a -> Chip(a.name, account == a.id, dot = Color(a.color)) { account = if (account == a.id) null else a.id } }

@@ -413,4 +413,7 @@ internal val EN: Map<String, String> = mapOf(
     "Poslužitelj ne prihvaća prijavu lozinkom. Za Outlook i Hotmail treba Microsoft prijava." to "The server doesn't accept password sign-in. Outlook and Hotmail need Microsoft sign-in.",
     "Ukloni primatelja {0}" to "Remove recipient {0}",
     "Folder: {0}" to "Folder: {0}",
+    "Primljeni" to "Received",
+    "Poslani" to "Sent",
+    "Spam" to "Spam",
 )

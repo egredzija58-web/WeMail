@@ -228,17 +228,18 @@ object ImapMail {
         val raws = withStore(store, acc) { s ->
             val r = roles(s)
             val terms = mutableListOf<javax.mail.search.SearchTerm>()
-            if (query.isNotBlank()) terms += when (field) {
-                "from" -> javax.mail.search.FromStringTerm(query)
-                "subject" -> javax.mail.search.SubjectTerm(query)
-                "body" -> javax.mail.search.BodyTerm(query)
-                else -> javax.mail.search.OrTerm(arrayOf(javax.mail.search.FromStringTerm(query), javax.mail.search.SubjectTerm(query), javax.mail.search.BodyTerm(query)))
-            }
+            if (query.isNotBlank()) terms += javax.mail.search.OrTerm(arrayOf(javax.mail.search.FromStringTerm(query),
+                javax.mail.search.RecipientStringTerm(javax.mail.Message.RecipientType.TO, query), javax.mail.search.SubjectTerm(query), javax.mail.search.BodyTerm(query)))
             if (unread) terms += javax.mail.search.FlagTerm(Flags(Flags.Flag.SEEN), false)
             if (days > 0) terms += javax.mail.search.ReceivedDateTerm(javax.mail.search.ComparisonTerm.GE, Date(System.currentTimeMillis() - days * 86_400_000L))
-            if (terms.isEmpty()) return@withStore emptyList<Raw>()
+            if (terms.isEmpty()) {
+                if (field == "all") return@withStore emptyList<Raw>()
+                terms += javax.mail.search.ReceivedDateTerm(javax.mail.search.ComparisonTerm.GE, Date(0))
+            }
             val term = if (terms.size == 1) terms[0] else javax.mail.search.AndTerm(terms.toTypedArray())
-            listOfNotNull("inbox" to "INBOX", r["sent"]?.let { "sent" to it }, r["archive"]?.let { "archive" to it }).flatMap { (role, name) ->
+            // Gdje tražiti: sve, primljeni, poslani ili spam.
+            val folders = listOfNotNull("inbox" to "INBOX", r["sent"]?.let { "sent" to it }, r["archive"]?.let { "archive" to it }, r["spam"]?.let { "spam" to it })
+            folders.filter { (role, _) -> when (field) { "inbox" -> role == "inbox"; "sent" -> role == "sent"; "spam" -> role == "spam"; else -> true } }.flatMap { (role, name) ->
                 val f = s.getFolder(name) as IMAPFolder
                 if (!f.exists()) return@flatMap emptyList()
                 f.open(Folder.READ_ONLY)
