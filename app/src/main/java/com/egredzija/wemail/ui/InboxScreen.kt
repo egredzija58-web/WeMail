@@ -196,7 +196,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     var title = tabAcc?.name ?: t("Svi mailovi")
     var subtitle = if (tabAcc == null) t("{0} · {1} nepročitano", if (accounts.size == 1) t("{0} račun", accounts.size) else t("{0} računa", accounts.size), unreadOf(null))
         else t("{0} · {1} nepročitano", tabAcc.email, unreadOf(tabAcc.id))
-    folder?.let { (a, f) -> if (f != "inbox") { title = FOLDERS.find { it.first == f }?.second ?: f; subtitle = accById[a]?.name ?: "" } }
+    folder?.let { (a, f) -> if (f != "inbox") { title = t("Folder: {0}", FOLDERS.find { it.first == f }?.second ?: f); subtitle = accById[a]?.email ?: "" } }
     var subColor: Color? = null
 
     // Povuci i drži 2 s
