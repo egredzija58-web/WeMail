@@ -161,8 +161,9 @@ object ImapMail {
                                 val body = if (html) GmailParse.htmlToText(text) else text
                                 val (head, quote, qFrom) = GmailParse.splitQuote(body)
                                 val atts = mutableListOf<Attachment>().also { attachmentsOf(id, m, "", it) }
-                                val to = (m.getRecipients(javax.mail.Message.RecipientType.TO).orEmpty() + m.getRecipients(javax.mail.Message.RecipientType.CC).orEmpty())
-                                    .mapNotNull { (it as? InternetAddress)?.address }
+                                val rcpt: List<javax.mail.Address> = (m.getRecipients(javax.mail.Message.RecipientType.TO)?.toList() ?: emptyList()) +
+                                    (m.getRecipients(javax.mail.Message.RecipientType.CC)?.toList() ?: emptyList())
+                                val to = rcpt.mapNotNull { a -> (a as? InternetAddress)?.address }
                                 Message(id, GmailParse.personOf(from?.toUnicodeString() ?: fromEmail).let { if (mine) it.copy(name = "Ja") else it }, mine, to,
                                     (m.sentDate ?: m.receivedDate ?: Date()).time, head.ifBlank { body.take(2000) },
                                     quote = quote, quoteFrom = qFrom, attachments = atts, rfcId = m.messageID.orEmpty())
