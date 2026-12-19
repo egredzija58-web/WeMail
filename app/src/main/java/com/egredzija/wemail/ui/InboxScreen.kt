@@ -247,7 +247,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         }
     }
 
-    val listState = rememberLazyListState()
+    // Stanje liste živi izvan ekrana pa se pozicija čuva kad se vratiš iz maila.
+    val listState = InboxListMemory.state
     var fabHidden by remember { mutableStateOf(false) }
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) fabHidden = true else { delay(450); fabHidden = false }
@@ -859,4 +860,9 @@ fun sortConvs(list: List<Conversation>, mode: String, accounts: List<Account>): 
         "attachments" -> list.sortedWith(compareBy<Conversation> { c -> if (c.messages.any { m -> m.attachments.any { it.cid.isEmpty() } }) 0 else 1 }.then(byTime))
         else -> list.sortedWith(byTime)
     }
+}
+
+/** Pozicija liste mailova preživi otvaranje razgovora, pretrage i postavki. */
+object InboxListMemory {
+    val state = androidx.compose.foundation.lazy.LazyListState()
 }
