@@ -15,6 +15,7 @@
         android:label="WeMail"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
+        android:networkSecurityConfig="@xml/network_security"
         android:theme="@style/Theme.WeMail">
         <activity
             android:name=".ui.MainActivity"
