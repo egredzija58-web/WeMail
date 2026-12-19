@@ -79,6 +79,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -466,8 +467,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             } }
             Fab(hidden = fabHidden || drawer || menuFor != null, moveLeft = activeIdx >= tabsCount - 2 && tabsCount > 2,
                 showTop = !atTop && rest.isNotEmpty(), showRead = readCount > 0 && !onRead,
-                onTop = { scope.launch { listState.animateScrollToItem(0) } },
-                onRead = { scope.launch { listState.animateScrollToItem(readIdx) } }) {
+                onTop = { scope.launch { listState.glideTo(0) } },
+                onRead = { scope.launch { listState.glideTo(readIdx) } }) {
                 push(Screen.Compose(tab))
             }
         }
@@ -911,4 +912,19 @@ object InboxListMemory {
     val state = androidx.compose.foundation.lazy.LazyListState()
     val tab = mutableStateOf<String?>(null)
     val folder = mutableStateOf<Pair<String, String>?>(null)
+}
+
+/** Glatki i brz skok na stavku: jedan neprekinuti pomak (procjena po prosječnoj visini), pa kratka korekcija. */
+suspend fun androidx.compose.foundation.lazy.LazyListState.glideTo(index: Int) {
+    val spec = androidx.compose.animation.core.tween<Float>(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    val info = layoutInfo
+    info.visibleItemsInfo.find { it.index == index }?.let { animateScrollBy(it.offset.toFloat(), spec); return }
+    val items = info.visibleItemsInfo
+    if (items.isEmpty()) { scrollToItem(index); return }
+    val avg = items.sumOf { it.size }.toFloat() / items.size + info.mainAxisItemSpacing
+    val dist = (index - firstVisibleItemIndex) * avg - firstVisibleItemScrollOffset
+    animateScrollBy(dist, spec)
+    // Procjena nije točna kad su stavke različitih visina: dotjeraj kratkim pomakom.
+    layoutInfo.visibleItemsInfo.find { it.index == index }?.let { if (it.offset != 0) animateScrollBy(it.offset.toFloat(), androidx.compose.animation.core.tween(160)) }
+        ?: scrollToItem(index)
 }
