@@ -54,6 +54,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Drafts
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Folder
@@ -75,6 +78,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -141,9 +145,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
-    var tab by remember { mutableStateOf<String?>(null) }
+    // Kartica i otvorena mapa žive izvan ekrana, pa ostaju kad se vratiš iz razgovora.
+    var tab by InboxListMemory.tab
     if (tab != null && accounts.none { it.id == tab }) tab = null
-    var folder by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var folder by InboxListMemory.folder
     var drawer by remember { mutableStateOf(false) }
     var searchOpen by SearchState::open
     var sortOpen by remember { mutableStateOf(false) }
@@ -449,7 +454,20 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         if (accounts.isNotEmpty()) {
             val tabsCount = accounts.size + 1
             val activeIdx = (listOf<String?>(null) + accounts.map { it.id }).indexOf(tab).coerceAtLeast(0)
-            Fab(hidden = fabHidden || drawer || menuFor != null, moveLeft = activeIdx >= tabsCount - 2 && tabsCount > 2) {
+            // Skok na vrh (nepročitani) i na pročitane.
+            val newCount = rest.count { it.unread }
+            val readCount = rest.size - newCount
+            val readIdx = if (newCount > 0) 1 + newCount else 0
+            val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
+            val onRead by remember(readIdx) { derivedStateOf {
+                val info = listState.layoutInfo
+                listState.firstVisibleItemIndex >= readIdx ||
+                    info.visibleItemsInfo.any { it.index == readIdx && it.offset <= (info.viewportEndOffset - info.viewportStartOffset) * 0.6f }
+            } }
+            Fab(hidden = fabHidden || drawer || menuFor != null, moveLeft = activeIdx >= tabsCount - 2 && tabsCount > 2,
+                showTop = !atTop && rest.isNotEmpty(), showRead = readCount > 0 && !onRead,
+                onTop = { scope.launch { listState.animateScrollToItem(0) } },
+                onRead = { scope.launch { listState.animateScrollToItem(readIdx) } }) {
                 push(Screen.Compose(tab))
             }
         }
@@ -681,7 +699,8 @@ private fun PullIndicator(pull: Float, goPx: Float, hold: Float, spinning: Boole
 }
 
 @Composable
-private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
+private fun Fab(hidden: Boolean, moveLeft: Boolean, showTop: Boolean = false, showRead: Boolean = false,
+                onTop: () -> Unit = {}, onRead: () -> Unit = {}, onClick: () -> Unit) {
     val wm = LocalWm.current
     val density = LocalDensity.current
     var moved by remember { mutableStateOf<Offset?>(null) }
@@ -692,6 +711,13 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
         val defY = hPx - with(density) { (TAB_ACTIVE_H + TAB_PAD_BOTTOM + 14).dp.toPx() } - fh
         val defX = if (moveLeft) margin else wPx - margin - fw
         val pos = moved ?: Offset(defX, defY)
+        // Male tipke iznad „Novi mail” (pola širine), idu zajedno s njom.
+        val sw = with(density) { 60.dp.toPx() }; val sh = with(density) { 40.dp.toPx() }; val gap = with(density) { 8.dp.toPx() }
+        val sx = if (pos.x + fw / 2 < wPx / 2) pos.x else pos.x + fw - sw
+        val readY = pos.y - gap - sh
+        val topY = if (showRead) readY - gap - sh else readY
+        SmallJump(!hidden && showRead, Offset(sx, readY), Color(0xFFE95420), Icons.Filled.ArrowDownward, Icons.Outlined.Drafts, t("Na pročitane"), onRead)
+        SmallJump(!hidden && showTop, Offset(sx, topY), Color(0xFF26A269), Icons.Filled.ArrowUpward, Icons.Outlined.Email, t("Na vrh"), onTop)
         AnimatedVisibility(!hidden, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f),
             modifier = Modifier.offset { IntOffset(pos.x.roundToInt(), pos.y.roundToInt()) }) {
             Row(
@@ -713,6 +739,21 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Text(t("Novi mail"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
+        }
+    }
+}
+
+@Composable
+private fun SmallJump(visible: Boolean, pos: Offset, color: Color, arrow: androidx.compose.ui.graphics.vector.ImageVector,
+                      mail: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val y by androidx.compose.animation.core.animateFloatAsState(pos.y, label = "jy")
+    AnimatedVisibility(visible, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f),
+        modifier = Modifier.offset { IntOffset(pos.x.roundToInt(), y.roundToInt()) }) {
+        Row(Modifier.size(60.dp, 40.dp).clip(RoundedCornerShape(12.dp)).background(color)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Icon(arrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(mail, label, tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -868,4 +909,6 @@ fun sortConvs(list: List<Conversation>, mode: String, accounts: List<Account>): 
 /** Pozicija liste mailova preživi otvaranje razgovora, pretrage i postavki. */
 object InboxListMemory {
     val state = androidx.compose.foundation.lazy.LazyListState()
+    val tab = mutableStateOf<String?>(null)
+    val folder = mutableStateOf<Pair<String, String>?>(null)
 }
