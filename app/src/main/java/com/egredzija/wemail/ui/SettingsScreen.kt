@@ -165,6 +165,16 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                         SyncWorker.schedule(ctx, store.value.settings)
                     }
                 }
+                Divider()
+                run {
+                    @Suppress("UNUSED_VARIABLE") val tick = Battery.tick
+                    val ok = Battery.allowed(ctx)
+                    ActionRow(t("Rad u pozadini"), if (ok) t("Dopušten, štednja baterije isključena za WeMail") else t("Ograničen štednjom baterije. Dodirni za dopuštenje."),
+                        subColor = if (ok) wm.dim else wm.accentText,
+                        trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = wm.dim) }) {
+                        if (ok) runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } else Battery.request(ctx)
+                    }
+                }
                 Text(t("Automatska sinkronizacija preuzima nove mailove u pozadini (Android je može malo odgoditi radi baterije) i šalje obavijest."), color = wm.dim, fontSize = 12.sp,
                     modifier = Modifier.padding(14.dp))
             }

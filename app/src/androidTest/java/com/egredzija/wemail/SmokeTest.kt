@@ -166,6 +166,20 @@ class SmokeTest {
         reset()
     }
 
+    @Test fun t5_batteryPrompt() {
+        reset(); seed()
+        app.store.update { it.copy(settings = it.settings.copy(syncMinutes = 30, batteryAsked = false)) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
+            waitText("Rad u pozadini")
+            shot("16_baterija")
+            compose.onNodeWithText("Ne sada").performClick()
+            compose.mainClock.advanceTimeBy(500)
+            assertTrue(app.store.value.settings.batteryAsked)
+        }
+        reset()
+    }
+
     @Test fun t3_gmailParse() {
         fun b64(s: String) = Base64.encodeToString(s.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP)
         fun hdr(vararg p: Pair<String, String>) = JSONArray().apply { p.forEach { put(JSONObject().put("name", it.first).put("value", it.second)) } }

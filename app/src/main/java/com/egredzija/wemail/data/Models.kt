@@ -162,7 +162,9 @@ data class Settings(
     /** Redoslijed liste: time (zadano, najnovije prvo) | oldest | account | sender | attachments. */
     val sort: String = "time",
     /** Otvoreni mail: true = web prikaz (HTML kao u pregledniku), false = samo tekst. */
-    val mailWeb: Boolean = true
+    val mailWeb: Boolean = true,
+    /** Upit za rad u pozadini je već prikazan (Dopusti ili Ne sada). */
+    val batteryAsked: Boolean = false
 )
 
 

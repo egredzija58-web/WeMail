@@ -393,4 +393,10 @@ internal val EN: Map<String, String> = mapOf(
     "Sustav" to "System",
     "Svijetla" to "Light",
     "Tamna" to "Dark",
+    "Rad u pozadini" to "Background activity",
+    "Dopusti" to "Allow",
+    "Ne sada" to "Not now",
+    "Da bi obavijesti o novim mailovima stizale na vrijeme, dopusti WeMailu rad u pozadini. Štednja baterije se isključuje samo za WeMail." to "To get new mail notifications on time, allow WeMail to run in the background. Battery saving is turned off only for WeMail.",
+    "Dopušten, štednja baterije isključena za WeMail" to "Allowed, battery saving is off for WeMail",
+    "Ograničen štednjom baterije. Dodirni za dopuštenje." to "Restricted by battery saving. Tap to allow.",
 )
