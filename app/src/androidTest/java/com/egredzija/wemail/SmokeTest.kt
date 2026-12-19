@@ -88,20 +88,20 @@ class SmokeTest {
     @Test fun t1_emptyStartAndAddAccount() {
         reset()
         ActivityScenario.launch(MainActivity::class.java).use {
-            Thread.sleep(2200) // početni zaslon
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800) // početni zaslon (sat testa ide ručno)
             waitText("Dobro došao u WeMail")
             shot("01_prazno")
             compose.onNodeWithText("Dodaj račun").performClick()
             waitText("Odaberi vrstu računa")
             shot("02_dodaj_racun")
-            compose.onNodeWithText("Uskoro", substring = true, useUnmergedTree = true).assertExists()
+            assertEquals(3, compose.onAllNodesWithText("Uskoro", substring = true).fetchSemanticsNodes().size)
         }
     }
 
     @Test fun t2_inboxThreadMenuSettings() {
         reset(); seed()
         ActivityScenario.launch(MainActivity::class.java).use {
-            Thread.sleep(2200) // početni zaslon
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800) // početni zaslon (sat testa ide ručno)
             waitText("Sastanak u ponedjeljak")
             waitText("Nepročitani")
             shot("03_lista")
@@ -138,7 +138,7 @@ class SmokeTest {
             shot("11_postavke_en")
             compose.onAllNodesWithText("Blocked senders", substring = true).fetchSemanticsNodes().isNotEmpty().let { assertTrue(it) }
             androidx.test.espresso.Espresso.pressBack()
-            waitText("Unread")
+            waitText("Read ·")
             shot("12_lista_en")
             compose.onNodeWithText("New mail").performClick()
             waitText("Subject")

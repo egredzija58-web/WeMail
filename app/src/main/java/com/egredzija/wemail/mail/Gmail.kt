@@ -19,7 +19,10 @@ import com.egredzija.wemail.data.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -244,10 +247,16 @@ object MailSync {
         val oldByRemote = old.filter { it.remote.isNotEmpty() }.associateBy { it.remote }
         val known = old.flatMap { c -> c.messages.map { it.id } }.toSet()
         val firstSync = old.none { it.remote.isNotEmpty() }
-        val fresh = ids.mapNotNull { (id, hist) ->
-            val o = oldByRemote[id]
-            if (o != null && o.hist == hist && hist.isNotEmpty()) o
-            else runCatching { GmailParse.conversation(acc, api.thread(id)) }.getOrNull()
+        // Do 8 razgovora istovremeno; nepromijenjeni (isti historyId) se ne preuzimaju ponovno.
+        val gate = kotlinx.coroutines.sync.Semaphore(8)
+        val fresh = kotlinx.coroutines.coroutineScope {
+            ids.map { (id, hist) ->
+                async {
+                    val o = oldByRemote[id]
+                    if (o != null && o.hist == hist && hist.isNotEmpty()) o
+                    else gate.withPermit { runCatching { GmailParse.conversation(acc, api.thread(id)) }.getOrNull() }
+                }
+            }.awaitAll().filterNotNull()
         }
         // Blokirani pošiljatelji: razgovor ide u Neželjenu poštu i na Gmailu.
         val blocked = store.value.settings.blocked.map { it.email.lowercase() }.toSet()

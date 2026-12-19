@@ -169,7 +169,7 @@ class Store(context: Context) {
         val acc = value.accounts.find { it.id == accountId } ?: return null
         val me = Person("Ja", acc.email, 0xFF3584E4)
         val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, status = "sending")
-        val conv = Conversation(UUID.randomUUID().toString(), accountId, subject.ifBlank { "(bez teme)" }, "inbox", listOf(msg), unread = false)
+        val conv = Conversation(UUID.randomUUID().toString(), accountId, subject.ifBlank { "(bez teme)" }, "sent", listOf(msg), unread = false)
         update { s -> s.copy(conversations = listOf(conv) + s.conversations) }
         return conv.id to msg.id
     }
