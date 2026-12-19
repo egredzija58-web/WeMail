@@ -33,24 +33,43 @@ jobs:
           if [ -z "$KS" ] || [ -z "$PW" ]; then
             echo "has=no" >> "$GITHUB_OUTPUT"
           else
-            # Makni razmake, prijelome redaka i sve što nije base64 (česte greške pri lijepljenju).
+            # Iz zalijepljenog teksta izvuci samo keystore (PKCS12 počinje s „MII”; duljina je zapisana u zaglavlju).
             printf '%s' "$KS" | tr -cd 'A-Za-z0-9+/=' > "$RUNNER_TEMP/ks.b64"
-            echo "Duljina base64: $(wc -c < "$RUNNER_TEMP/ks.b64") znakova (očekivano 5728)"
-            if ! base64 -d "$RUNNER_TEMP/ks.b64" > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
-              echo "::error::Tajna RELEASE_KEYSTORE_B64 nije ispravan base64 (vjerojatno nije zalijepljen cijeli redak)."
+            python3 - "$RUNNER_TEMP/ks.b64" "$RUNNER_TEMP/release.jks" <<'PY'
+          import base64, sys
+          s = open(sys.argv[1]).read()
+          for i in range(len(s)):
+              if not s.startswith("MII", i):
+                  continue
+              head = base64.b64decode(s[i:i + 8])
+              if head[0] != 0x30 or head[1] != 0x82:
+                  continue
+              n = 4 + (head[2] << 8 | head[3])
+              chars = (n + 2) // 3 * 4
+              try:
+                  data = base64.b64decode(s[i:i + chars])[:n]
+              except Exception:
+                  continue
+              if len(data) == n:
+                  open(sys.argv[2], "wb").write(data)
+                  print(f"Ključ pronađen na položaju {i}, {n} bajtova")
+                  sys.exit(0)
+          print("::error::U tajni RELEASE_KEYSTORE_B64 nema ispravnog ključa.")
+          sys.exit(1)
+          PY
+            PWC=$(printf '%s' "$PW" | tr -d '[:space:]')
+            if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PWC" -alias wemail > /dev/null 2>&1; then
+              echo "::error::Ključ je pronađen, ali RELEASE_KEY_PASSWORD ne odgovara."
               exit 1
             fi
-            if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PW" -alias wemail > /dev/null 2>&1; then
-              echo "::error::Ključ je dekodiran, ali RELEASE_KEY_PASSWORD ne odgovara (ili je keystore nepotpun)."
-              exit 1
-            fi
+            echo "::add-mask::$PWC"
+            echo "WEMAIL_KEY_PASSWORD=$PWC" >> "$GITHUB_ENV"
             echo "has=yes" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build release APK
         env:
           WEMAIL_KEYSTORE: ${{ runner.temp }}/release.jks
-          WEMAIL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -o pipefail
           chmod +x gradlew
