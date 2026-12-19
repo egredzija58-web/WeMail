@@ -123,7 +123,7 @@ val SHADES: List<Pair<Long?, String>> get() = listOf(
     0xFF3A944A to t("Zelena"), 0xFF2190A4 to t("Tirkizna"), 0xFF3584E4 to t("Plava"), 0xFF9141AC to t("Ljubičasta")
 )
 
-private const val PULL_GO = 56f
+private const val PULL_GO = 40f
 private const val TAB_ACTIVE_H = 42
 private const val TAB_PAD_BOTTOM = 8
 
@@ -194,7 +194,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         if (holding) {
             val t0 = System.currentTimeMillis()
             while (true) {
-                val p = (System.currentTimeMillis() - t0) / 2000f
+                val p = (System.currentTimeMillis() - t0) / 600f  // krug se puni za 0,6 s
                 if (p >= 1f) { hold = 0f; sync.start(tab, SyncMode.PULL); break }
                 hold = p
                 delay(40)
@@ -214,7 +214,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             }
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (available.y > 0f && source == NestedScrollSource.UserInput && !sync.running && accounts.isNotEmpty()) {
-                    pull = (pull + available.y * 0.55f).coerceAtMost(pullPx * 1.8f)
+                    pull = (pull + available.y * 0.85f).coerceAtMost(pullPx * 1.8f)
                     return Offset(0f, available.y)
                 }
                 return Offset.Zero

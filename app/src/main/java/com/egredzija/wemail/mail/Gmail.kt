@@ -121,6 +121,13 @@ object GmailParse {
         part.optJSONArray("parts")?.let { a -> for (i in 0 until a.length()) walk(a.getJSONObject(i), out) }
     }
 
+    /** Izvorni HTML dio maila (do 400 KB), ili prazno. */
+    fun htmlOf(payload: JSONObject): String {
+        val parts = mutableListOf<JSONObject>().also { walk(payload, it) }
+        val p = parts.firstOrNull { it.optString("mimeType") == "text/html" && it.optString("filename").isEmpty() && it.optJSONObject("body")?.optString("data").orEmpty().isNotEmpty() } ?: return ""
+        return decode(p.getJSONObject("body").getString("data"), charsetOf(p)).take(400_000)
+    }
+
     private fun bodyOf(payload: JSONObject): String {
         val parts = mutableListOf<JSONObject>().also { walk(payload, it) }
         fun data(p: JSONObject) = p.optJSONObject("body")?.optString("data").orEmpty()
@@ -157,10 +164,13 @@ object GmailParse {
 
     private fun attachmentsOf(msgId: String, payload: JSONObject): List<Attachment> {
         val parts = mutableListOf<JSONObject>().also { walk(payload, it) }
-        return parts.filter { it.optString("filename").isNotEmpty() && it.optJSONObject("body")?.has("attachmentId") == true }.map { p ->
+        return parts.filter { p -> p.optJSONObject("body")?.has("attachmentId") == true &&
+            (p.optString("filename").isNotEmpty() || headers(p).containsKey("content-id")) }.map { p ->
             val b = p.getJSONObject("body")
-            val name = p.getString("filename"); val mime = p.optString("mimeType")
-            Attachment(name, kindOf(name, mime), human(b.optLong("size")), remoteMsg = msgId, remoteId = b.getString("attachmentId"), mime = mime)
+            val mime = p.optString("mimeType")
+            val name = p.optString("filename").ifEmpty { "image." + mime.substringAfter("/", "bin") }
+            val cid = headers(p)["content-id"].orEmpty().trim().removePrefix("<").removeSuffix(">")
+            Attachment(name, kindOf(name, mime), human(b.optLong("size")), remoteMsg = msgId, remoteId = b.getString("attachmentId"), mime = mime, cid = cid)
         }
     }
 
@@ -200,7 +210,7 @@ object GmailParse {
                 id = m.getString("id"), from = if (mine) from.copy(name = "Ja") else from, mine = mine, to = to,
                 time = m.optString("internalDate").toLongOrNull() ?: 0L, body = text.ifEmpty { m.optString("snippet") },
                 quote = quote, quoteFrom = qFrom, attachments = attachmentsOf(m.getString("id"), payload),
-                rfcId = h["message-id"].orEmpty()
+                rfcId = h["message-id"].orEmpty(), html = htmlOf(payload)
             )
         }
         if (out.isEmpty()) return null
@@ -320,18 +330,21 @@ object MailSync {
         newId
     }
 
+    /** Preuzme privitak u predmemoriju (jednom) i vrati datoteku. Blokirajuće, ne na glavnoj niti. */
+    fun attachmentFile(ctx: Context, store: Store, accountId: String, a: Attachment): File {
+        val acc = store.value.accounts.find { it.id == accountId } ?: throw IOException(t("Račun ne postoji"))
+        val dir = File(ctx.cacheDir, "att/${a.remoteMsg.replace(Regex("[^A-Za-z0-9._-]"), "_")}").apply { mkdirs() }
+        val f = File(dir, (a.cid.ifEmpty { "" } + a.name).replace(Regex("""[\\/:*?"<>|]"""), "_"))
+        if (!f.exists() || f.length() == 0L) f.writeBytes(
+            if (acc.isImap) ImapMail.attachment(store, acc, a) else GmailApi(token(ctx, store, acc)).attachment(a.remoteMsg, a.remoteId))
+        return f
+    }
+
     /** Preuzme privitak i otvori ga u vanjskoj aplikaciji. */
     fun openAttachment(ctx: Context, store: Store, accountId: String, a: Attachment) {
-        val acc = store.value.accounts.find { it.id == accountId } ?: return
         Toast.makeText(ctx, t("Preuzimanje: {0}", a.name), Toast.LENGTH_SHORT).show()
         io.launch {
-            val res = runCatching {
-                val dir = File(ctx.cacheDir, "att/${a.remoteMsg}").apply { mkdirs() }
-                val f = File(dir, a.name.replace(Regex("""[\\/:*?"<>|]"""), "_"))
-                if (!f.exists() || f.length() == 0L) f.writeBytes(
-                    if (acc.isImap) ImapMail.attachment(store, acc, a) else GmailApi(token(ctx, store, acc)).attachment(a.remoteMsg, a.remoteId))
-                f
-            }
+            val res = runCatching { attachmentFile(ctx, store, accountId, a) }
             withContext(Dispatchers.Main) {
                 res.onSuccess { f ->
                     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)

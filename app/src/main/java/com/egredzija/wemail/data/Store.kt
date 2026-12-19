@@ -243,19 +243,19 @@ class Store(context: Context) {
 
     private fun encAtt(a: Attachment) = JSONObject().put("n", a.name).put("k", a.kind.name).put("s", a.size)
         .put("c1", a.c1).put("c2", a.c2).put("p", JSONArray(a.pages)).put("d", a.duration)
-        .put("rm", a.remoteMsg).put("ri", a.remoteId).put("mime", a.mime)
+        .put("rm", a.remoteMsg).put("ri", a.remoteId).put("mime", a.mime).put("cid", a.cid)
 
     private fun decAtt(o: JSONObject) = Attachment(o.getString("n"), runCatching { AttKind.valueOf(o.getString("k")) }.getOrDefault(AttKind.FILE), o.getString("s"),
         o.optLong("c1", 0xFF99C1F1), o.optLong("c2", 0xFF26A269), o.optJSONArray("p").strs(), o.optString("d"),
-        o.optString("rm"), o.optString("ri"), o.optString("mime"))
+        o.optString("rm"), o.optString("ri"), o.optString("mime"), o.optString("cid"))
 
     private fun encMsg(m: Message) = JSONObject().put("id", m.id).put("from", encPerson(m.from)).put("mine", m.mine)
         .put("to", JSONArray(m.to)).put("t", m.time).put("b", m.body).put("sig", m.signature)
-        .put("q", m.quote).put("qf", m.quoteFrom).put("att", JSONArray().apply { m.attachments.forEach { put(encAtt(it)) } }).put("st", m.status).put("rfc", m.rfcId)
+        .put("q", m.quote).put("qf", m.quoteFrom).put("att", JSONArray().apply { m.attachments.forEach { put(encAtt(it)) } }).put("st", m.status).put("rfc", m.rfcId).put("html", m.html)
 
     private fun decMsg(o: JSONObject) = Message(o.getString("id"), decPerson(o.getJSONObject("from")), o.optBoolean("mine"),
         o.optJSONArray("to").strs(), o.getLong("t"), o.getString("b"), o.optString("sig"), o.optString("q"), o.optString("qf"),
-        o.optJSONArray("att").objs().map(::decAtt), o.optString("st", "sent").let { if (it == "sending") "failed" else it }, o.optString("rfc"))
+        o.optJSONArray("att").objs().map(::decAtt), o.optString("st", "sent").let { if (it == "sending") "failed" else it }, o.optString("rfc"), o.optString("html"))
 
     private fun encConv(c: Conversation) = JSONObject().put("id", c.id).put("acc", c.accountId).put("subj", c.subject)
         .put("folder", c.folder).put("unread", c.unread).put("pinned", c.pinned).put("muted", c.muted)

@@ -14,8 +14,8 @@ android {
         targetSdk = 35
         // 0.0.x je bila testna verzija s lažnim mailovima. Prava aplikacija (Gmail) kreće od 0.1.0;
         // svaki novi build +1 u zadnjem broju (0.1.1, 0.1.2 …).
-        versionCode = 28
-        versionName = "0.1.4"
+        versionCode = 29
+        versionName = "0.1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Google „Desktop” OAuth klijent za prijavu u pregledniku (GitHub tajne, ne u repozitoriju).
         buildConfigField("String", "GOOGLE_BROWSER_ID", "\"${System.getenv("GOOGLE_BROWSER_CLIENT_ID") ?: ""}\"")
@@ -49,6 +49,10 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    packaging {
+        // JavaMail i aktivacija nose iste licence; jedna kopija je dovoljna.
+        resources.excludes += setOf("META-INF/NOTICE.md", "META-INF/LICENSE.md", "META-INF/NOTICE.txt", "META-INF/LICENSE.txt")
     }
     buildFeatures {
         compose = true

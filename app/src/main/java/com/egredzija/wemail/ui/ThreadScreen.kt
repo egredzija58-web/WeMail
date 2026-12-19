@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -182,7 +183,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
 
         single?.let { idx -> conv.messages.getOrNull(idx)?.let { m ->
             androidx.compose.runtime.key(idx) {
-            SingleMail(conv, m, idx, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> openAtt(idx, a) },
+            SingleMail(conv, m, idx, loadInline = { a -> com.egredzija.wemail.mail.MailSync.attachmentFile(ctx, store, conv.accountId, a) }, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> openAtt(idx, a) },
                 onReply = { push(Screen.Compose(conv.accountId, m.from.email, "Re: " + conv.subject)) },
                 onForward = { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, m.body)) })
             }
@@ -348,7 +349,7 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
                 LinkText(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 21.sp,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 6.dp))
                 Box(Modifier.padding(horizontal = 6.dp)) { MediaGrid(m, 2, onAtt) }
-                m.attachments.withIndex().filter { !isMedia(it.value) }.forEach { (i, a) ->
+                m.attachments.withIndex().filter { !isMedia(it.value) && it.value.cid.isEmpty() }.forEach { (i, a) ->
                     Box(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) { AttRow(a, mix(bubble, wm.fg, 0.07f)) { onAtt(i) } }
                 }
                 Text(timeLabel(m.time), color = wm.dim, fontSize = 11.sp,
@@ -383,7 +384,7 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
         }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MediaGrid(m, 3, onAtt)
-            m.attachments.withIndex().filter { !isMedia(it.value) }.forEach { (i, a) -> AttRow(a, mix(wm.card, wm.fg, 0.05f)) { onAtt(i) } }
+            m.attachments.withIndex().filter { !isMedia(it.value) && it.value.cid.isEmpty() }.forEach { (i, a) -> AttRow(a, mix(wm.card, wm.fg, 0.05f)) { onAtt(i) } }
         }
     }
 }
@@ -417,11 +418,30 @@ private fun quotedIndex(conv: Conversation, idx: Int): Int? {
 }
 
 @Composable
-private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> Unit, onQuote: (() -> Unit)?, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
+private fun SingleMail(conv: Conversation, m: Message, idx: Int, loadInline: (Attachment) -> java.io.File?, onBack: () -> Unit, onQuote: (() -> Unit)?, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxSize().background(wm.view).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
         HeaderBar(conv.subject, t("Mail {0} od {1}", idx + 1, conv.messages.size), start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag na razgovor"), onClick = onBack) },
             end = { IconBtn(Icons.Outlined.Menu, t("Izbornik maila"), onClick = onMenu) })
+        if (m.html.isNotBlank()) {
+            // Cijeli mail kao HTML (slike, tablice, gumbi); zaglavlje i privici ostaju izvan njega.
+            Column(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth().clickable(onClick = onName).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(m.from.name, Color(m.from.color), 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(if (m.mine) t("Ja") else m.from.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(m.from.email + " · " + clockLabel(m.time), color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                HtmlView(m.html, m.attachments.filter { it.cid.isNotEmpty() }, loadInline, Modifier.weight(1f).fillMaxWidth())
+                val files = m.attachments.withIndex().filter { it.value.cid.isEmpty() }
+                if (files.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = 170.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    files.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
+                }
+            }
+        } else
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onName).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(m.from.name, Color(m.from.color), 44.dp)
@@ -436,7 +456,7 @@ private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> U
             if (m.signature.isNotBlank()) Text(m.signature, color = wm.dim, fontSize = 14.sp, lineHeight = 21.sp)
             if (m.quote.isNotBlank()) Quote(m, onQuote)
             MediaGrid(m, 2, onAtt)
-            m.attachments.withIndex().filter { !isMedia(it.value) }.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
+            m.attachments.withIndex().filter { !isMedia(it.value) && it.value.cid.isEmpty() }.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
         }
         Row(Modifier.fillMaxWidth().background(wm.header).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(t("Odgovori"), modifier = Modifier.weight(1f), onClick = onReply)

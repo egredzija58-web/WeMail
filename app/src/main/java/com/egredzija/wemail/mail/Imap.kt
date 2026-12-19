@@ -103,17 +103,29 @@ object ImapMail {
         }
     }
 
+    private fun htmlOf(p: Part, depth: Int = 0): String {
+        if (depth > 8 || Part.ATTACHMENT.equals(p.disposition, true)) return ""
+        if (p.isMimeType("text/html")) return (p.content as? String ?: "").take(400_000)
+        if (p.isMimeType("multipart/*")) {
+            val mp = p.content as Multipart
+            for (i in 0 until mp.count) htmlOf(mp.getBodyPart(i), depth + 1).let { if (it.isNotEmpty()) return it }
+        }
+        return ""
+    }
+
     private fun attachmentsOf(id: String, p: Part, path: String, out: MutableList<Attachment>) {
         if (p.isMimeType("multipart/*")) {
             val mp = p.content as Multipart
             for (i in 0 until mp.count) attachmentsOf(id, mp.getBodyPart(i), if (path.isEmpty()) "$i" else "$path.$i", out)
             return
         }
-        val name = p.fileName?.let { runCatching { MimeUtility.decodeText(it) }.getOrDefault(it) } ?: return
-        if (p.isMimeType("text/plain") && !Part.ATTACHMENT.equals(p.disposition, true)) return
+        val cid = p.getHeader("Content-ID")?.firstOrNull()?.trim()?.removePrefix("<")?.removeSuffix(">").orEmpty()
         val mime = p.contentType.substringBefore(";").trim().lowercase()
+        val name = p.fileName?.let { runCatching { MimeUtility.decodeText(it) }.getOrDefault(it) }
+            ?: if (cid.isNotEmpty() && mime.startsWith("image/")) "image." + mime.substringAfter("/") else return
+        if (p.isMimeType("text/plain") && !Part.ATTACHMENT.equals(p.disposition, true)) return
         val size = p.size.toLong().coerceAtLeast(0) * 3 / 4
-        out += Attachment(name, kindOf(name, mime), human(size), remoteMsg = id, remoteId = path, mime = mime)
+        out += Attachment(name, kindOf(name, mime), human(size), remoteMsg = id, remoteId = path, mime = mime, cid = cid)
     }
 
     private fun kindOf(name: String, mime: String): AttKind {
@@ -166,7 +178,7 @@ object ImapMail {
                                 val to = rcpt.mapNotNull { a -> (a as? InternetAddress)?.address }
                                 Message(id, GmailParse.personOf(from?.toUnicodeString() ?: fromEmail).let { if (mine) it.copy(name = "Ja") else it }, mine, to,
                                     (m.sentDate ?: m.receivedDate ?: Date()).time, head.ifBlank { body.take(2000) },
-                                    quote = quote, quoteFrom = qFrom, attachments = atts, rfcId = m.messageID.orEmpty())
+                                    quote = quote, quoteFrom = qFrom, attachments = atts, rfcId = m.messageID.orEmpty(), html = htmlOf(m))
                             }
                             Raw(msg, rootOf(m), role, m.isSet(Flags.Flag.SEEN), m.subject.orEmpty())
                         }.getOrNull()

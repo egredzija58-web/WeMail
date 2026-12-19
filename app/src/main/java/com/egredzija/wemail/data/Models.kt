@@ -68,7 +68,9 @@ data class Attachment(
     /** Gmail: id poruke i privitka za preuzimanje, te MIME vrsta. */
     val remoteMsg: String = "",
     val remoteId: String = "",
-    val mime: String = ""
+    val mime: String = "",
+    /** Content-ID ugrađene slike (cid:) u HTML-u maila; takvi privici se ne prikazuju u popisu. */
+    val cid: String = ""
 )
 
 data class Person(val name: String, val email: String, val color: Long)
@@ -87,7 +89,9 @@ data class Message(
     /** Samo za moje mailove: sending | sent | failed. */
     val status: String = "sent",
     /** Message-ID zaglavlje (za odgovore u istom razgovoru). */
-    val rfcId: String = ""
+    val rfcId: String = "",
+    /** Izvorni HTML maila (za prikaz cijelog maila sa slikama); prazno za čisti tekst. */
+    val html: String = ""
 )
 
 data class Conversation(
