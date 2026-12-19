@@ -56,10 +56,9 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
         args.to.split(',', ';').map { cleanAddr(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.forEach { add(it) } } }
     var toInput by remember { mutableStateOf("") }
     // Poznati ljudi iz dosadašnjih mailova, za prijedloge i imena na čipovima.
-    val people = remember(state.conversations) {
-        state.conversations.asSequence().flatMap { it.messages.asSequence() }.map { it.from }
-            .filter { p -> isEmail(p.email) && state.accounts.none { it.email.equals(p.email, true) } }
-            .distinctBy { it.email.lowercase() }.toList()
+    val people by androidx.compose.runtime.produceState(emptyList<com.egredzija.wemail.data.Person>(), state.conversations) {
+        val convs = state.conversations; val own = state.accounts.map { it.email.lowercase() }.toSet()
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { collectContacts(convs, own) }
     }
     val toList = chips.toList() + listOfNotNull(cleanAddr(toInput).takeIf { isEmail(it) })
     val to = toList.joinToString(", ")

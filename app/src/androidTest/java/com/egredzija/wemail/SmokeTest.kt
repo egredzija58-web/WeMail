@@ -37,6 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import org.junit.runner.RunWith
 import java.io.File
 
@@ -205,6 +206,8 @@ class SmokeTest {
 
     @Test fun t7_recipientChips() {
         reset(); seed()
+        app.store.update { st -> st.copy(conversations = st.conversations.map { c -> if (c.id != "c2") c else
+            c.copy(messages = c.messages.map { it.copy(body = "Račun je u prilogu. Za pitanja piši na marko@firma.hr") }) }) }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
             waitText("Novi mail")
@@ -221,6 +224,10 @@ class SmokeTest {
             compose.mainClock.advanceTimeBy(300)
             waitText("ivo@example.com")
             shot("17_primatelji")
+            compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextClearance()
+            compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextInput("mark")
+            compose.mainClock.advanceTimeBy(300)
+            waitText("marko@firma.hr")
         }
         reset()
     }

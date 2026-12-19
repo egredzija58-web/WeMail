@@ -61,6 +61,33 @@ fun cleanAddr(token: String): String {
 
 fun isEmail(s: String) = EMAIL_RE.matches(s.trim())
 
+private val ADDR_IN_TEXT = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+
+/**
+ * Sve adrese iz svih mailova: pošiljatelji, primatelji (Za i Kopija) i adrese spomenute u tekstu maila.
+ * Poredak: kome sam pisao, pa koliko se često adresa pojavljuje, pa koliko je nedavno.
+ */
+fun collectContacts(convs: List<com.egredzija.wemail.data.Conversation>, own: Set<String>): List<Person> {
+    class C(var name: String, var color: Long?, var score: Int, var last: Long)
+    val map = HashMap<String, C>()
+    fun put(raw: String, name: String?, color: Long?, w: Int, time: Long) {
+        val e = cleanAddr(raw).trimEnd('.').lowercase()
+        if (!isEmail(e) || e in own) return
+        val c = map.getOrPut(e) { C("", null, 0, 0) }
+        if (c.name.isBlank() && !name.isNullOrBlank() && name != "Ja" && !name.contains("@")) c.name = name
+        if (c.color == null) c.color = color
+        c.score += w; if (time > c.last) c.last = time
+    }
+    for (cv in convs) for (m in cv.messages) {
+        if (!m.mine) put(m.from.email, m.from.name, m.from.color, 3, m.time)
+        m.to.forEach { put(it, null, null, if (m.mine) 10 else 1, m.time) }
+        for (txt in listOf(m.body, m.quote, m.signature, m.html)) if (txt.contains('@'))
+            ADDR_IN_TEXT.findAll(txt).forEach { put(it.value, null, null, 1, m.time) }
+    }
+    return map.entries.sortedWith(compareByDescending<Map.Entry<String, C>> { it.value.score }.thenByDescending { it.value.last })
+        .map { (e, c) -> Person(c.name, e, c.color ?: (0xFF000000 or (e.hashCode().toLong() and 0xFFFFFF))) }
+}
+
 private fun fold(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace('đ', 'd')
 
 /** Polje primatelja: valjane adrese postaju zaobljeni čipovi (kao u Gmailu), uz prijedloge iz dosadašnjih mailova. */
@@ -121,7 +148,7 @@ fun RecipientField(label: String, chips: SnapshotStateList<String>, input: Strin
         // Prijedlozi iz dosadašnjih mailova
         val q = fold(input.trim())
         if (focused && q.isNotEmpty()) {
-            val hits = people.filter { p -> chips.none { it.equals(p.email, true) } && (fold(p.name).contains(q) || fold(p.email).contains(q)) }.take(4)
+            val hits = people.filter { p -> chips.none { it.equals(p.email, true) } && (fold(p.name).contains(q) || fold(p.email).contains(q)) }.take(6)
             hits.forEach { p ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { add(p.email); onInput("") }.padding(start = 52.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
