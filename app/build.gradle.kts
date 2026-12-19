@@ -20,7 +20,7 @@ android {
 
     // Pravi ključ dolazi iz GitHub tajni (RELEASE_KEYSTORE_B64, RELEASE_KEY_PASSWORD); nikad nije u repozitoriju.
     // O njegovom SHA-1 otisku ovisi Google prijava (Android OAuth klijent u Google Cloud projektu WeMail).
-    val relPw: String? = System.getenv("WEMAIL_KEY_PASSWORD")
+    val relPw: String? = System.getenv("WEMAIL_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
     signingConfigs {
         if (relPw != null) create("release") {
             storeFile = file(System.getenv("WEMAIL_KEYSTORE") ?: "release.jks")
