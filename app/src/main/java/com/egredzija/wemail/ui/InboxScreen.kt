@@ -572,6 +572,9 @@ private fun MailRow(
     val last = c.last
     val sender = c.messages.lastOrNull { !it.mine }?.from ?: last.from
     val weight = if (c.unread) FontWeight.Bold else FontWeight.Normal
+    // Razgovor samo od mene: „Ja → adresa primatelja”.
+    val sentTo = if (c.messages.none { !it.mine }) c.messages.flatMap { it.to }.distinctBy { it.lowercase() } else emptyList()
+    val senderLabel = if (sentTo.isNotEmpty()) t("Ja") + " → " + sentTo.first() + (if (sentTo.size > 1) " +${sentTo.size - 1}" else "") else sender.name
 
     // Pročitani su malo uvučeni, da tamni rub liste ide neprekinuto od vrha do dna.
     val sideInset = if (rounded) 8.dp else if (faded) 5.dp else 0.dp
@@ -615,7 +618,7 @@ private fun MailRow(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(sender.name + if (c.messages.size > 1) " (${c.messages.size})" else "", color = wm.fg, fontWeight = weight, fontSize = (15 * ts).sp,
+                        Text(senderLabel + if (c.messages.size > 1) " (${c.messages.size})" else "", color = wm.fg, fontWeight = weight, fontSize = (15 * ts).sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(timeLabel(last.time), color = if (c.unread) wm.accentText else wm.dim, fontWeight = weight, fontSize = 12.sp)
                     }

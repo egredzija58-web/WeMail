@@ -45,6 +45,8 @@ import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
@@ -173,15 +175,16 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (isChat) item {
-                    Text(t("Dodirni ime za odgovor samo toj osobi · povuci lijevo za cijele mailove"), color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
+                item(key = "who") { Participants(conv, acc?.email) { p -> askFor = p } }
                 itemsIndexed(conv.messages, key = { _, m -> m.id }) { i, m ->
                     val retry = { Outbox.retry(store, ctx, conv.id, m.id) }
                     if (isChat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> openAtt(i, a) })
                     else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> openAtt(i, a) },
                         onQuote = quotedIndex(conv, i)?.let { t -> { openSingle(t) } })
+                }
+                if (isChat) item(key = "hint") {
+                    Text(t("Dodirni ime za odgovor samo toj osobi · povuci lijevo za cijele mailove"), color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
             }
@@ -363,14 +366,17 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
     val wm = LocalWm.current
     val threadBg = if (wm.dark) wm.view else mix(wm.view, wm.fg, 0.03f)
     val bubble = if (m.mine) wm.soft(wm.accent, threadBg) else if (wm.dark) mix(wm.view, Color.White, 0.1f) else Color.White
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-        if (!m.mine) {
-            Box(Modifier.clip(CircleShape).clickable(onClickLabel = t("Odgovori samo osobi {0}", m.from.name), onClick = onName)) { Avatar(m.from.name, Color(m.from.color), 34.dp) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
+        // Oznaka iznad: Primljeno (narančasto, iznad kruga) ili Poslano (zeleno, iznad desnog kuta).
+        Text(if (m.mine) t("Poslano") else t("Primljeno"), color = if (m.mine) wm.success else wm.accentText, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 4.dp))
+        if (!m.mine) Row(Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClickLabel = t("Odgovori samo osobi {0}", m.from.name), onClick = onName).padding(top = 3.dp, bottom = 5.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Avatar(m.from.name, Color(m.from.color), 30.dp)
             Spacer(Modifier.width(8.dp))
+            Text(m.from.name, color = wm.text(Color(m.from.color), threadBg), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         }
-        Column(Modifier.widthIn(max = 290.dp), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
-            if (!m.mine) Text(m.from.name, color = wm.text(Color(m.from.color), threadBg), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onName).padding(horizontal = 6.dp, vertical = 6.dp))
+        Column(Modifier.widthIn(max = 300.dp).padding(start = if (m.mine) 0.dp else 20.dp, top = if (m.mine) 3.dp else 0.dp), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
             val shape = RoundedCornerShape(18.dp, 18.dp, if (m.mine) 6.dp else 18.dp, if (m.mine) 18.dp else 6.dp)
             val failed = m.mine && m.status == "failed"
             Column(Modifier.graphicsLayer { alpha = if (m.mine && m.status == "sending") 0.7f else 1f }.clip(shape)
@@ -386,7 +392,7 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
                 Text(timeLabel(m.time), color = wm.dim, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.End).padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 7.dp))
             }
-            if (m.mine) SendStatus(m, Modifier.padding(top = 4.dp, end = 4.dp))
+            if (m.mine && m.status != "sent") SendStatus(m, Modifier.padding(top = 4.dp, end = 4.dp))
         }
     }
 }
@@ -398,7 +404,10 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
         .clickable(onClickLabel = t("Otvori cijeli mail"), onClick = onOpen)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onName).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(m.from.name, Color(m.from.color), 36.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (m.mine) t("Poslano") else t("Primljeno"), color = if (m.mine) wm.success else wm.accentText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Avatar(m.from.name, Color(m.from.color), 36.dp)
+                }
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(if (m.mine) t("Ja") else m.from.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -643,6 +652,41 @@ private fun SendStatus(m: Message, modifier: Modifier = Modifier) {
                 Icon(Icons.Filled.Check, null, tint = wm.success, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(t("Poslano"), color = wm.success, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+
+/** „Sudionici ▾”: na dodir se spusti popis svih sudionika razgovora. Dodir na osobu nudi odgovor samo njoj. */
+@Composable
+private fun Participants(conv: Conversation, myEmail: String?, onPerson: (com.egredzija.wemail.data.Person) -> Unit) {
+    val wm = LocalWm.current
+    var open by remember { mutableStateOf(false) }
+    val people = remember(conv.messages) {
+        val senders = conv.messages.map { it.from }
+        val rcpt = conv.messages.flatMap { it.to }.map { e -> senders.find { it.email.equals(e, true) } ?: com.egredzija.wemail.data.Person("", e, 0xFF77767B) }
+        (senders + rcpt).distinctBy { it.email.lowercase() }
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.clip(RoundedCornerShape(16.dp)).clickable { open = !open }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(t("Sudionici") + " · ${people.size}", color = wm.dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = wm.dim, modifier = Modifier.size(20.dp))
+        }
+        androidx.compose.animation.AnimatedVisibility(open) {
+            Column(Modifier.padding(top = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(14.dp)).padding(vertical = 4.dp)) {
+                people.forEach { p ->
+                    val me = myEmail != null && p.email.equals(myEmail, true)
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !me) { open = false; onPerson(p) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(p.name.ifBlank { p.email }, Color(p.color), 30.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(if (me) t("Ja") else p.name.ifBlank { p.email }, color = wm.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (p.name.isNotBlank() || me) Text(p.email, color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
     }

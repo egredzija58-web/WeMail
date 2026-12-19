@@ -420,4 +420,6 @@ internal val EN: Map<String, String> = mapOf(
     "Adrese" to "Addresses",
     "Pojmovi" to "Terms",
     "Primatelj" to "Recipient",
+    "Primljeno" to "Received",
+    "Sudionici" to "Participants",
 )
