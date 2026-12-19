@@ -73,10 +73,12 @@ jobs:
           CSEC: ${{ secrets.GOOGLE_BROWSER_CLIENT_SECRET }}
         run: |
           # Ispisuje samo jesu li vrijednosti ispravnog oblika, nikad same vrijednosti.
-          CID=$(printf '%s' "$CID" | tr -d '[:space:]'); CSEC=$(printf '%s' "$CSEC" | tr -d '[:space:]')
-          # Ako je uz tajnu zalijepljen i drugi tekst, uzmi samo GOCSPX-… dio.
-          F=$(printf '%s' "$CSEC" | grep -o 'GOCSPX-[A-Za-z0-9_-]*' | head -1); [ -n "$F" ] && CSEC="$F"
-          echo "Tajna: ${#CSEC} znakova, sadrži GOCSPX: $([ -n "$F" ] && echo da || echo ne)"
+          # Obje vrijednosti zajedno: ID je ono što završava na .apps.googleusercontent.com, tajna ono što počinje s GOCSPX-
+          # (radi i ako su polja zamijenjena ili je zalijepljen višak teksta).
+          ALL="$CID $CSEC"
+          CID=$(printf '%s' "$ALL" | grep -o '[0-9]*-[a-z0-9]*\.apps\.googleusercontent\.com' | head -1)
+          CSEC=$(printf '%s' "$ALL" | grep -o 'GOCSPX-[A-Za-z0-9_-]*' | head -1)
+          echo "Tajna: ${#CSEC} znakova"
           case "$CID" in *.apps.googleusercontent.com) echo "GOOGLE_BROWSER_CLIENT_ID: u redu (${#CID} znakova)";; "") echo "::warning::GOOGLE_BROWSER_CLIENT_ID nedostaje";; *) echo "::warning::GOOGLE_BROWSER_CLIENT_ID ne izgleda kao Google client ID";; esac
           case "$CSEC" in GOCSPX-*) echo "GOOGLE_BROWSER_CLIENT_SECRET: u redu (${#CSEC} znakova)";; "") echo "::warning::GOOGLE_BROWSER_CLIENT_SECRET nedostaje";; *) echo "::warning::GOOGLE_BROWSER_CLIENT_SECRET ne počinje s GOCSPX-";; esac
           echo "GOOGLE_BROWSER_CLIENT_ID=$CID" >> "$GITHUB_ENV"
