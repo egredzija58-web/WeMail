@@ -602,7 +602,8 @@ private fun MailRow(
                 }
                 .combinedClickable(onClick = onOpen, onLongClick = onLong, onLongClickLabel = t("Opcije"))
         ) {
-            Row(Modifier.fillMaxWidth().alpha(if (faded) 0.72f else 1f).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.Top) {
+            val ts = when (look.textSize) { "small" -> 0.9f; "large" -> 1.15f; "xlarge" -> 1.3f; else -> 1f }
+            Row(Modifier.fillMaxWidth().alpha(if (faded) 0.72f else 1f).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 when (look.iconShape) {
                     "none" -> Text(sender.name.take(1), color = wm.text(Color(sender.color)), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
                         modifier = Modifier.width(22.dp))
@@ -612,15 +613,15 @@ private fun MailRow(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(sender.name + if (c.messages.size > 1) " (${c.messages.size})" else "", color = wm.fg, fontWeight = weight, fontSize = 15.sp,
+                        Text(sender.name + if (c.messages.size > 1) " (${c.messages.size})" else "", color = wm.fg, fontWeight = weight, fontSize = (15 * ts).sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(timeLabel(last.time), color = if (c.unread) wm.accentText else wm.dim, fontWeight = weight, fontSize = 12.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(c.subject, color = wm.fg, fontWeight = weight, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(c.subject, color = wm.fg, fontWeight = weight, fontSize = (14 * ts).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text((if (last.mine) t("Ja: ") else "") + last.body, color = wm.dim, fontSize = 13.sp, maxLines = 1,
+                                Text((if (last.mine) t("Ja: ") else "") + last.body, color = wm.dim, fontSize = (13 * ts).sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (c.group) { Spacer(Modifier.width(6.dp)); Tag(t("Grupa"), mix(wm.view, wm.fg, 0.1f), wm.fg) }
                                 if (showAcct && acc != null) {

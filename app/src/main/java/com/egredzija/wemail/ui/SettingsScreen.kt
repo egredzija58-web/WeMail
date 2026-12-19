@@ -146,6 +146,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 LookRow(t("Razmak između mailova"), listOf("none" to t("Bez"), "small" to t("Mali"), "medium" to t("Srednji"), "large" to t("Veliki")), L.gap) { v -> setL { it.copy(gap = v) } }
                 LookRow(t("Razdjelnik"), listOf("line" to t("Siva linija"), "color" to t("Boja računa"), "none" to t("Bez")), L.divider) { v -> setL { it.copy(divider = v) } }
                 LookRow(t("Veličina ikone"), listOf("small" to t("Mala"), "medium" to t("Srednja"), "large" to t("Velika")), L.iconSize) { v -> setL { it.copy(iconSize = v) } }
+                LookRow(t("Veličina naslova"), listOf("small" to t("Mali"), "medium" to t("Srednji"), "large" to t("Veliki"), "xlarge" to t("Najveći")), L.textSize) { v -> setL { it.copy(textSize = v) } }
                 LookRow(t("Oblik ikone"), listOf("circle" to t("Krug"), "square" to t("Kvadrat"), "none" to t("Samo slovo")), L.iconShape) { v -> setL { it.copy(iconShape = v) } }
                 Text(t("Dugi pritisak na mail otvara izbornik: prikvači, boja sjenčanja, utišaj, obriši. Povlačenje maila ulijevo otkriva kantu."),
                     color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
@@ -300,8 +301,9 @@ private fun ListPreview(L: ListLook) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(n, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(subj, color = wm.dim, fontSize = 12.sp, maxLines = 1)
+                    val ts = when (L.textSize) { "small" -> 0.9f; "large" -> 1.15f; "xlarge" -> 1.3f; else -> 1f }
+                    Text(n, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = (14 * ts).sp)
+                    Text(subj, color = wm.dim, fontSize = (12 * ts).sp, maxLines = 1)
                 }
             }
             if (!rounded && L.divider != "none") Box(Modifier.fillMaxWidth().height(if (L.divider == "color") 2.dp else 1.dp).background(line))

@@ -134,7 +134,8 @@ data class ListLook(
     val gap: String = "none",           // none | small | medium | large
     val divider: String = "line",       // line | color | none
     val iconSize: String = "medium",    // small | medium | large
-    val iconShape: String = "circle"    // circle | square | none
+    val iconShape: String = "circle",   // circle | square | none
+    val textSize: String = "medium"     // small | medium | large | xlarge (naslov, pošiljatelj i pregled)
 )
 
 data class Settings(

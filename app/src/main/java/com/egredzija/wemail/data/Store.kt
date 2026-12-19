@@ -274,7 +274,7 @@ class Store(context: Context) {
         o.optString("remote"), o.optString("hist"))
 
     private fun encSettings(s: Settings) = JSONObject().put("family", s.family.name).put("mode", s.mode.name).put("accent", s.accent)
-        .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
+        .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape).put("lText", s.list.textSize)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
         .put("threadView", s.threadView).put("lang", s.lang).put("autoUpdate", s.autoUpdate).put("sort", s.sort)
@@ -285,7 +285,7 @@ class Store(context: Context) {
         runCatching { ThemeMode.valueOf(o.getString("mode")) }.getOrDefault(ThemeMode.SYSTEM),
         o.optString("accent", "ubuntu"),
         ListLook(o.optString("lStyle", "standard"), o.optString("lGap", "none"), o.optString("lDiv", "line"),
-            o.optString("lIcon", "medium"), o.optString("lShape", "circle")),
+            o.optString("lIcon", "medium"), o.optString("lShape", "circle"), o.optString("lText", "medium")),
         o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),
         o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi"),
         threadView = o.optString("threadView", "default"),

@@ -165,6 +165,8 @@ internal val EN: Map<String, String> = mapOf(
     "Prijavi se ponovno" to "Sign in again",
     "Prijava…" to "Signing in…",
     "Jezik" to "Language",
+    "Veličina naslova" to "Title size",
+    "Najveći" to "Largest",
     "Traži" to "Search",
     "Na telefonu" to "On the phone",
     "Na poslužitelju" to "On the server",
