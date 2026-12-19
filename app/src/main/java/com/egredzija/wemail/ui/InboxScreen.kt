@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -142,6 +143,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     var folder by remember { mutableStateOf<Pair<String, String>?>(null) }
     var drawer by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    var sortOpen by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var swipeOpen by remember { mutableStateOf<String?>(null) }
     var undo by remember { mutableStateOf<Undo?>(null) }
@@ -238,6 +240,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 start = {
                     val angle by animateFloatAsState(if (sync.running && sync.mode == SyncMode.BUTTON) 360f else 0f, label = "s")
                     IconBtn(Icons.Outlined.Refresh, t("Sinkroniziraj sve račune"), modifier = Modifier.rotate(angle)) { sync.start(null, SyncMode.BUTTON) }
+                    IconBtn(Icons.AutoMirrored.Outlined.Sort, t("Sortiranje")) { sortOpen = true }
                 },
                 end = {
                     IconBtn(Icons.Outlined.Search, t("Pretraži mailove")) { searchOpen = true }
@@ -335,8 +338,9 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 modifier = Modifier.fillMaxSize().nestedScroll(conn).offset { IntOffset(0, (pull * 0.6f).roundToInt()) },
                                 verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))
                             ) {
-                                val newOnes = rest.filter { it.unread }
-                                val readOnes = rest.filter { !it.unread }
+                                val sorted = sortConvs(rest, state.settings.sort, accounts)
+                                val newOnes = sorted.filter { it.unread }
+                                val readOnes = sorted.filter { !it.unread }
                                 val sections = listOf("new" to newOnes, "read" to readOnes).filter { it.second.isNotEmpty() }
                                 if (rest.isEmpty()) item {
                                     Text(
@@ -446,6 +450,15 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         }
 
         // Pretraga: mali prozor ispod gornjeg panela
+        if (sortOpen) WmSheet(onDismiss = { sortOpen = false }) { close ->
+            Text(t("Sortiranje"), color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 8.dp))
+            SORTS.forEach { (key, label, sub) ->
+                ActionRow(t(label), t(sub), leading = { Radio(state.settings.sort == key) }) {
+                    store.settings { it.copy(sort = key) }; close {}
+                }
+            }
+            Text(t("Nepročitani su uvijek iznad pročitanih, a prikvačeni na vrhu."), color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+        }
         if (searchOpen && accounts.isNotEmpty()) {
             Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { searchOpen = false })
             SearchWindow(state.conversations, accounts, tab,
@@ -790,3 +803,23 @@ private const val TAB_W = 112
 
 /** Zadani naziv prve kartice („Svi”) prati jezik; vlastiti naziv ostaje kako je upisan. */
 fun allTabLabel(name: String) = if (name == "Svi") t("Svi") else name
+
+/** Načini sortiranja liste (ključ, naziv, opis). */
+private val SORTS = listOf(
+    Triple("time", t("Najnovije prvo"), t("Po vremenu dolaska (zadano)")),
+    Triple("oldest", t("Najstarije prvo"), t("Po vremenu dolaska, obrnuto")),
+    Triple("account", t("Po računu"), t("Svaki račun zasebno, jedan ispod drugog")),
+    Triple("sender", t("Po pošiljatelju"), t("Abecedno po imenu (A–Ž)")),
+    Triple("attachments", t("S privicima prvo"), t("Mailovi s privicima na vrhu, zatim po vremenu"))
+)
+
+fun sortConvs(list: List<Conversation>, mode: String, accounts: List<Account>): List<Conversation> {
+    val byTime = compareByDescending<Conversation> { it.last.time }
+    return when (mode) {
+        "oldest" -> list.sortedBy { it.last.time }
+        "account" -> { val idx = accounts.mapIndexed { i, a -> a.id to i }.toMap(); list.sortedWith(compareBy<Conversation> { idx[it.accountId] ?: 99 }.then(byTime)) }
+        "sender" -> list.sortedWith(compareBy<Conversation> { (it.starter ?: it.participants.first()).name.lowercase() }.then(byTime))
+        "attachments" -> list.sortedWith(compareBy<Conversation> { c -> if (c.messages.any { m -> m.attachments.any { it.cid.isEmpty() } }) 0 else 1 }.then(byTime))
+        else -> list.sortedWith(byTime)
+    }
+}

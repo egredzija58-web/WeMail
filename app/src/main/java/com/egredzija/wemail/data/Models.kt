@@ -155,7 +155,9 @@ data class Settings(
     /** Jezik aplikacije: hr (zadano) | en. */
     val lang: String = "hr",
     /** Pri pokretanju provjeri ima li nova verzija na GitHubu. */
-    val autoUpdate: Boolean = true
+    val autoUpdate: Boolean = true,
+    /** Redoslijed liste: time (zadano, najnovije prvo) | oldest | account | sender | attachments. */
+    val sort: String = "time"
 )
 
 
