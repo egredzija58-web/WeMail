@@ -223,13 +223,18 @@ object ImapMail {
     }
 
     /** Pretraga na poslužitelju (Pristigla, Poslano, Arhiva): do 30 pogodaka po mapi. */
-    fun search(store: Store, acc: Account, query: String, field: String, unread: Boolean, days: Int): List<Conversation> {
+    fun search(store: Store, acc: Account, query: String, field: String, unread: Boolean, days: Int, addrOnly: Boolean = false): List<Conversation> {
         val oldMsgs = store.value.conversations.filter { it.accountId == acc.id }.flatMap { it.messages }.associateBy { it.id }
         val raws = withStore(store, acc) { s ->
             val r = roles(s)
             val terms = mutableListOf<javax.mail.search.SearchTerm>()
-            if (query.isNotBlank()) terms += javax.mail.search.OrTerm(arrayOf(javax.mail.search.FromStringTerm(query),
-                javax.mail.search.RecipientStringTerm(javax.mail.Message.RecipientType.TO, query), javax.mail.search.SubjectTerm(query), javax.mail.search.BodyTerm(query)))
+            if (query.isNotBlank()) {
+                val addr = arrayOf<javax.mail.search.SearchTerm>(javax.mail.search.FromStringTerm(query),
+                    javax.mail.search.RecipientStringTerm(javax.mail.Message.RecipientType.TO, query),
+                    javax.mail.search.RecipientStringTerm(javax.mail.Message.RecipientType.CC, query))
+                terms += if (addrOnly) javax.mail.search.OrTerm(addr)
+                    else javax.mail.search.OrTerm(addr + arrayOf(javax.mail.search.SubjectTerm(query), javax.mail.search.BodyTerm(query)))
+            }
             if (unread) terms += javax.mail.search.FlagTerm(Flags(Flags.Flag.SEEN), false)
             if (days > 0) terms += javax.mail.search.ReceivedDateTerm(javax.mail.search.ComparisonTerm.GE, Date(System.currentTimeMillis() - days * 86_400_000L))
             if (terms.isEmpty()) {

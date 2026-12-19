@@ -86,6 +86,7 @@ fun SearchWindow(
     if (S.account == SearchState.UNSET) S.account = startAccount
     var query by S::query
     var field by S::field
+    var by by S::by
     var account by S::account
     var unreadOnly by S::unreadOnly
     var withAtt by S::withAtt
@@ -105,7 +106,7 @@ fun SearchWindow(
         cs.launch {
             val days = when (period) { "today" -> 1; "week" -> 7; "month" -> 30; else -> 0 }
             val ids = account?.let { listOf(it) } ?: accounts.map { it.id }
-            runCatching { com.egredzija.wemail.mail.MailSync.searchServer(ctx.applicationContext, store, ids, query.trim(), field, unreadOnly, withAtt, days) }
+            runCatching { com.egredzija.wemail.mail.MailSync.searchServer(ctx.applicationContext, store, ids, query.trim(), field, unreadOnly, withAtt, days, by == "addr") }
                 .onSuccess { serverIds = serverIds + it }.onFailure { serverError = true }
             searching = false
         }
@@ -138,11 +139,19 @@ fun SearchWindow(
         .filter { it.last.time >= minTime }
         .mapNotNull { c ->
             if (q.isEmpty()) return@mapNotNull Hit(c, "", c.last.body)
-            val fromHit = c.messages.firstOrNull { m -> fold(m.from.name + " " + m.from.email).contains(q) }
+            val fromHit = c.messages.firstOrNull { m -> !m.mine && fold(if (by == "addr") m.from.email else m.from.name + " " + m.from.email).contains(q) }
+            // Primatelji, da se nađu i moji poslani mailovi.
+            val toHit = c.messages.firstOrNull { m -> m.to.any { fold(it).contains(q) } }
+            if (by == "addr") return@mapNotNull when {
+                fromHit != null -> Hit(c, t("Pošiljatelj"), fromHit.body)
+                toHit != null -> Hit(c, t("Primatelj"), toHit.body)
+                else -> null
+            }
             val subjHit = fold(c.subject).contains(q)
             val bodyHit = c.messages.lastOrNull { m -> fold(m.body).contains(q) }
             when {
                 fromHit != null -> Hit(c, t("Pošiljatelj"), fromHit.body)
+                toHit != null -> Hit(c, t("Primatelj"), toHit.body)
                 subjHit -> Hit(c, t("Tema"), c.last.body)
                 bodyHit != null -> {
                     val i = fold(bodyHit.body).indexOf(q)
@@ -169,7 +178,7 @@ fun SearchWindow(
                     keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus))
             }
-            if (query.isNotEmpty()) IconBtn(Icons.Filled.Close, t("Obriši upit")) { query = "" }
+            if (query.isNotEmpty()) IconBtn(EraserIcon, t("Obriši upit")) { query = "" }
             // Gumb za traženje je uvijek vidljiv.
             Box(Modifier.padding(horizontal = 4.dp).size(40.dp).clip(CircleShape).background(wm.accentFill).clickable(onClickLabel = t("Traži")) { runSearch() },
                 contentAlignment = Alignment.Center) {
@@ -187,6 +196,7 @@ fun SearchWindow(
             val summary = listOfNotNull(
                 when (scope) { "phone" -> t("Na telefonu"); "server" -> t("Na poslužitelju"); else -> t("Telefon i poslužitelj") },
                 accounts.find { it.id == account }?.name,
+                if (by == "addr") t("Adrese") else null,
                 if (unreadOnly) t("Nepročitani") else null, if (withAtt) t("S prilozima") else null,
                 when (period) { "today" -> t("Danas"); "week" -> t("7 dana"); "month" -> t("30 dana"); else -> null }
             ).joinToString(" · ")
@@ -196,18 +206,23 @@ fun SearchWindow(
         if (optionsOpen) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t("Gdje tražiti"), color = wm.dim, fontSize = 12.sp)
             Segmented(listOf("phone" to t("Telefon"), "server" to t("Poslužitelj"), "both" to t("Oboje")), scope) { scope = it }
-            Text(t("Što tražiti"), color = wm.dim, fontSize = 12.sp)
+            Text(t("Mape"), color = wm.dim, fontSize = 12.sp)
             Segmented(listOf("all" to t("Sve"), "inbox" to t("Primljeni"), "sent" to t("Poslani"), "spam" to t("Spam")), field) { field = it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(t("Svi računi"), account == null) { account = null }
                 accounts.forEach { a -> Chip(a.name, account == a.id, dot = Color(a.color)) { account = if (account == a.id) null else a.id } }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip(t("Nepročitani"), unreadOnly) { unreadOnly = !unreadOnly }
-                Chip(t("S prilozima"), withAtt) { withAtt = !withAtt }
-                listOf("any" to t("Bilo kad"), "today" to t("Danas"), "week" to t("7 dana"), "month" to t("30 dana")).forEach { (k, l) ->
+                listOf("today" to t("Danas"), "week" to t("7 dana"), "month" to t("30 dana"), "any" to t("Bilo kad")).forEach { (k, l) ->
                     Chip(l, period == k) { period = k }
                 }
+            }
+            // Adrese: traži samo po e-mail adresama pošiljatelja i primatelja. Pojmovi (zadano): posvuda.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip(t("Adrese"), by == "addr") { by = "addr" }
+                Chip(t("Pojmovi"), by == "terms") { by = "terms" }
+                Chip(t("Nepročitani"), unreadOnly) { unreadOnly = !unreadOnly }
+                Chip(t("S prilozima"), withAtt) { withAtt = !withAtt }
             }
         }
         Divider()
@@ -301,6 +316,8 @@ object SearchState {
     var open by mutableStateOf(false)
     var query by mutableStateOf("")
     var field by mutableStateOf("all")
+    /** terms (zadano, traži posvuda) | addr (samo e-mail adrese). */
+    var by by mutableStateOf("terms")
     var account by mutableStateOf<String?>(UNSET)
     var unreadOnly by mutableStateOf(false)
     var withAtt by mutableStateOf(false)
@@ -316,4 +333,14 @@ object SearchState {
     fun close() {
         open = false; query = ""; account = UNSET; serverIds = emptySet(); viewed = emptySet(); serverError = false; optionsOpen = false
     }
+}
+
+/** Ikona gumice za brisanje upisanog pojma. */
+val EraserIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Eraser", 24.dp, 24.dp, 24f, 24f).apply {
+        // Tijelo gumice (nakošeno) s trakom, i linija ispod.
+        addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+            "M16.24,3.56L21.19,8.5C21.97,9.29 21.97,10.55 21.19,11.34L12,20.53C10.44,22.09 7.91,22.09 6.34,20.53L2.81,17C2.03,16.21 2.03,14.95 2.81,14.16L13.41,3.56C14.2,2.78 15.46,2.78 16.24,3.56M4.22,15.58L7.76,19.11C8.54,19.9 9.8,19.9 10.59,19.11L14.12,15.58L9.17,10.63L4.22,15.58Z"
+        ).toNodes(), fill = androidx.compose.ui.graphics.SolidColor(Color.Black))
+    }.build()
 }

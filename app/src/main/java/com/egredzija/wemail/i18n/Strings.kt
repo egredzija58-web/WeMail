@@ -416,4 +416,8 @@ internal val EN: Map<String, String> = mapOf(
     "Primljeni" to "Received",
     "Poslani" to "Sent",
     "Spam" to "Spam",
+    "Mape" to "Folders",
+    "Adrese" to "Addresses",
+    "Pojmovi" to "Terms",
+    "Primatelj" to "Recipient",
 )

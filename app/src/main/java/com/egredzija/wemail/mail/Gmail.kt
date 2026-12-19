@@ -394,18 +394,18 @@ object MailSync {
      * (do sljedeće sinkronizacije) i vraćaju se njihovi id-jevi.
      */
     suspend fun searchServer(ctx: Context, store: Store, accountIds: List<String>, query: String, field: String,
-                             unread: Boolean, withAtt: Boolean, days: Int): List<String> = withContext(Dispatchers.IO) {
+                             unread: Boolean, withAtt: Boolean, days: Int, addrOnly: Boolean = false): List<String> = withContext(Dispatchers.IO) {
         val found = kotlinx.coroutines.coroutineScope {
             accountIds.map { id ->
                 async {
                     val acc = store.value.accounts.find { it.id == id } ?: return@async emptyList()
                     runCatching {
-                        if (acc.isImap) ImapMail.search(store, acc, query, field, unread, days)
+                        if (acc.isImap) ImapMail.search(store, acc, query, field, unread, days, addrOnly)
                         else {
                             val api = GmailApi(token(ctx, store, acc))
                             val q = buildString {
                                 val v = query.trim().replace("\"", "")
-                                if (v.isNotEmpty()) append(v)
+                                if (v.isNotEmpty()) append(if (addrOnly) "{from:($v) to:($v) cc:($v) bcc:($v)}" else v)
                                 append(when (field) { "inbox" -> " in:inbox"; "sent" -> " in:sent"; "spam" -> " in:spam"; else -> " -in:trash in:anywhere" })
                                 if (unread) append(" is:unread"); if (withAtt) append(" has:attachment"); if (days > 0) append(" newer_than:${days}d")
                             }.trim()
