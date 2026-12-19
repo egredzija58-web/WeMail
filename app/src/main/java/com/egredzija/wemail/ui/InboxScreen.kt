@@ -621,7 +621,7 @@ private fun MailRow(
                         Column(Modifier.weight(1f)) {
                             Text(c.subject, color = wm.fg, fontWeight = weight, fontSize = (14 * ts).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text((if (last.mine) t("Ja: ") else "") + last.body, color = wm.dim, fontSize = (13 * ts).sp, maxLines = 1,
+                                Text((if (last.mine) t("Ja: ") else "") + cleanPreview(last.body), color = wm.dim, fontSize = (13 * ts).sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (c.group) { Spacer(Modifier.width(6.dp)); Tag(t("Grupa"), mix(wm.view, wm.fg, 0.1f), wm.fg) }
                                 if (showAcct && acc != null) {

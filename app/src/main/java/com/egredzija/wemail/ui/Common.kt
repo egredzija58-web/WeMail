@@ -317,3 +317,7 @@ fun PillButton(text: String, primary: Boolean = true, enabled: Boolean = true, m
 }
 
 fun hhmm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+
+/** Pregled teksta u listi: bez crta od znakova (----, ====) i suvišnih razmaka/redaka. */
+fun cleanPreview(s: String): String =
+    s.replace(Regex("[-_=*~#.·•]{4,}"), " ").replace(Regex("\\s+"), " ").trim()

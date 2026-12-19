@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -210,7 +211,9 @@ fun SearchWindow(
             Text(if (hits.isEmpty()) t("Nema rezultata") else if (hits.size % 10 == 1 && hits.size % 100 != 11 && !(com.egredzija.wemail.i18n.I18n.lang == "en" && hits.size != 1)) t("{0} rezultat", hits.size) else t("{0} rezultata", hits.size),
                 color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 4.dp))
             LazyColumn(Modifier.fillMaxWidth()) {
-                items(hits, key = { it.conv.id }) { h ->
+                itemsIndexed(hits, key = { _, h -> h.conv.id }) { i, h ->
+                    // Linija između rezultata radi lakšeg snalaženja.
+                    if (i > 0) Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(wm.border))
                     val c = h.conv
                     val acc = accounts.find { it.id == c.accountId }
                     val sender = c.messages.lastOrNull { !it.mine }?.from ?: c.last.from
@@ -227,7 +230,7 @@ fun SearchWindow(
                                 Text(timeLabel(c.last.time), color = wm.dim, fontSize = 11.sp)
                             }
                             Text(highlight(c.subject, q, wm.accentText), color = wm.fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(highlight(h.snippet, q, wm.accentText), color = wm.dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(highlight(cleanPreview(h.snippet), q, wm.accentText), color = wm.dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (acc != null) MiniTag(acc.name, Color(acc.color))
                                 if (h.where.isNotEmpty()) MiniTag(t("Pronađeno: {0}", h.where), wm.dim)
