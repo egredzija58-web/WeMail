@@ -26,6 +26,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Povratak iz preglednika nakon Google prijave (wemail://open). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="wemail" android:host="open" />
+            </intent-filter>
         </activity>
         <receiver android:name=".ui.SendRetryReceiver" android:exported="false" />
         <!-- Preuzeti privici se otvaraju u drugim aplikacijama preko ovog providera. -->

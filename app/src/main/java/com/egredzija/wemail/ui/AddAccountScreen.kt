@@ -47,10 +47,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.egredzija.wemail.data.ACCOUNT_COLORS
-import com.egredzija.wemail.data.MAX_ACCOUNTS
 import com.egredzija.wemail.data.Provider
 import com.egredzija.wemail.data.Store
 import com.egredzija.wemail.mail.GoogleSignInState
+import com.egredzija.wemail.mail.Crypto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.egredzija.wemail.mail.MailSync
 import com.egredzija.wemail.mail.gmailProfileEmail
 import com.egredzija.wemail.mail.rememberGoogleSignIn
@@ -60,75 +63,102 @@ private val PROVIDER_COLORS = mapOf(
 )
 
 /**
- * Dodavanje računa. Gmail: odabir Google računa s telefona → Googleov prozor za dozvolu → prva sinkronizacija.
- * Lozinka se nikad ne upisuje u WeMail.
+ * Dodavanje računa.
+ * Gmail: Google račun s telefona (Google Play usluge) ili prijava u pregledniku (OAuth, račun ne mora biti na telefonu).
+ * Yahoo, Outlook i drugi: IMAP + SMTP s lozinkom (za Yahoo i Outlook lozinka za aplikacije); lozinka se sprema šifrirano.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddAccountScreen(store: Store, back: () -> Unit) {
     val wm = LocalWm.current
     val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val state by store.state.collectAsState()
     val sign = remember { GoogleSignInState() }
     var accId by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
-    val full = state.accounts.size >= MAX_ACCOUNTS && accId == null
+    var form by remember { mutableStateOf<Provider?>(null) }
 
-    val start = rememberGoogleSignIn(sign) { picked, token ->
-        val email = runCatching { gmailProfileEmail(token) }.getOrElse { throw Exception(t("Gmail nije dostupan: {0}", it.message)) }
-        if (!email.equals(picked, true)) throw Exception(t("Google je vratio drugi račun ({0}).", email))
-        val existing = store.value.accounts.find { it.email.equals(email, true) }
-        val acc = if (existing != null) {
-            store.updateAccount(existing.id) { it.copy(needsAuth = false) }; existing
-        } else {
-            val color = ACCOUNT_COLORS.firstOrNull { c -> store.value.accounts.none { it.color == c } } ?: ACCOUNT_COLORS.first()
-            val base = email.substringBefore("@").replaceFirstChar { it.uppercase() }.take(14)
-            store.addAccount(base, email, Provider.GMAIL, color) ?: throw Exception(t("Račun se ne može dodati."))
-        }
-        accId = acc.id
-        syncing = true
-        try { MailSync.syncAccount(ctx.applicationContext, store, acc.id) }
+    fun nextColor() = ACCOUNT_COLORS.firstOrNull { c -> store.value.accounts.none { it.color == c } } ?: ACCOUNT_COLORS[store.value.accounts.size % ACCOUNT_COLORS.size]
+    fun baseName(email: String) = email.substringBefore("@").replaceFirstChar { it.uppercase() }.take(14)
+    suspend fun firstSync(id: String) {
+        accId = id; syncing = true
+        try { MailSync.syncAccount(ctx.applicationContext, store, id) }
         catch (e: Exception) { sign.error = t("Račun je dodan, ali prva sinkronizacija nije uspjela: {0}", e.message) }
         syncing = false
     }
 
+    val startPhone = rememberGoogleSignIn(sign) { picked, token ->
+        val email = runCatching { gmailProfileEmail(token) }.getOrElse { throw Exception(t("Gmail nije dostupan: {0}", it.message)) }
+        if (!email.equals(picked, true)) throw Exception(t("Google je vratio drugi račun ({0}).", email))
+        val existing = store.value.accounts.find { it.email.equals(email, true) }
+        val acc = existing?.also { store.updateAccount(it.id) { a -> a.copy(needsAuth = false, auth = "gis") } }
+            ?: store.addAccount(baseName(email), email, Provider.GMAIL, nextColor()) { it.copy(auth = "gis") } ?: throw Exception(t("Račun se ne može dodati."))
+        firstSync(acc.id)
+    }
+
+    fun startBrowser() {
+        sign.error = null; sign.busy = true
+        scope.launch {
+            try {
+                val (email, refresh, _) = com.egredzija.wemail.mail.OAuthBrowser.signIn(ctx)
+                val enc = withContext(Dispatchers.IO) { Crypto.encrypt(refresh) }
+                val existing = store.value.accounts.find { it.email.equals(email, true) }
+                val acc = existing?.also { store.updateAccount(it.id) { a -> a.copy(needsAuth = false, auth = "browser", secret = enc) } }
+                    ?: store.addAccount(baseName(email), email, Provider.GMAIL, nextColor()) { it.copy(auth = "browser", secret = enc) } ?: throw Exception(t("Račun se ne može dodati."))
+                sign.busy = false
+                firstSync(acc.id)
+            } catch (e: Exception) { sign.error = e.message ?: t("Prijava nije uspjela."); sign.busy = false }
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(wm.bg).imePadding()) {
-        HeaderBar(if (accId == null) t("Dodaj račun") else t("Račun je dodan"), t("Gmail · Google prijava"),
-            start = { if (!sign.busy) IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag"), onClick = back) })
+        HeaderBar(if (accId == null) (form?.label ?: t("Dodaj račun")) else t("Račun je dodan"), null,
+            start = { if (!sign.busy) IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag")) { if (form != null && accId == null) form = null else back() } })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
-                full -> {
-                    Text(t("Dodano je najviše {0} računa.", MAX_ACCOUNTS), color = wm.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(t("Ukloni jedan u Postavkama ako želiš dodati drugi."), color = wm.dim, fontSize = 14.sp)
-                    PillButton(t("Natrag"), modifier = Modifier.fillMaxWidth(), onClick = back)
-                }
                 sign.busy || syncing -> {
                     Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         CircularProgressIndicator(color = wm.accentText)
-                        Text(if (syncing) t("Preuzimanje mailova…") else t("Prijava preko Googlea…"), color = wm.fg, fontSize = 15.sp)
+                        Text(if (syncing) t("Preuzimanje mailova…") else t("Prijava…"), color = wm.fg, fontSize = 15.sp)
+                        if (!syncing && form == null) Text(t("Dovrši prijavu u pregledniku, pa se vrati u WeMail."), color = wm.dim, fontSize = 13.sp)
                     }
                 }
-                accId == null -> {
-                    Text(t("Odaberi vrstu računa ({0} od {1})", state.accounts.size, MAX_ACCOUNTS), color = wm.dim, fontSize = 13.sp)
-                    Provider.entries.forEach { p ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(wm.card)
-                                .border(1.dp, if (p.ready) wm.accentText else wm.border, RoundedCornerShape(14.dp))
-                                .clickable(enabled = p.ready) { start(null) }.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.background(Color.Transparent)) { SolidBadge(p.label, Color(PROVIDER_COLORS.getValue(p)).copy(alpha = if (p.ready) 1f else 0.4f), 40.dp) }
+                accId == null && form == null -> {
+                    Text(t("Odaberi vrstu računa"), color = wm.dim, fontSize = 13.sp)
+                    // Gmail: dva načina prijave
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(wm.card).border(1.dp, wm.accentText, RoundedCornerShape(14.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SolidBadge("Gmail", Color(PROVIDER_COLORS.getValue(Provider.GMAIL)), 40.dp)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(p.label, color = if (p.ready) wm.fg else wm.dim, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text("Gmail", color = wm.fg, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(Provider.GMAIL.note, color = wm.dim, fontSize = 12.sp)
+                            }
+                        }
+                        PillButton(t("Google račun s telefona"), modifier = Modifier.fillMaxWidth()) { startPhone(null) }
+                        PillButton(t("Prijava u pregledniku"), primary = false, modifier = Modifier.fillMaxWidth()) { startBrowser() }
+                    }
+                    Provider.entries.filter { it != Provider.GMAIL }.forEach { p ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(14.dp))
+                                .clickable { sign.error = null; form = p }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SolidBadge(p.label, Color(PROVIDER_COLORS.getValue(p)), 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(p.label, color = wm.fg, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Text(p.note, color = wm.dim, fontSize = 12.sp)
                             }
                         }
                     }
                     sign.error?.let { Text(it, color = wm.error, fontSize = 13.sp) }
-                    Text(t("Odabereš Google račun s telefona i Google te pita smije li WeMail čitati i slati mail. Lozinku upisuješ samo Googleu, nikad u WeMail. Dok Google ne potvrdi aplikaciju, prikaže upozorenje „Google nije potvrdio ovu aplikaciju” → Napredno → Idi na WeMail."),
+                    Text(t("„Google račun s telefona” koristi račun koji je već dodan na telefon. „Prijava u pregledniku” otvara Googleovu stranicu za prijavu, pa račun ne mora biti na telefonu. Lozinku za Gmail nikad ne upisuješ u WeMail. Dok Google ne potvrdi aplikaciju, prikaže upozorenje „Google nije potvrdio ovu aplikaciju” → Napredno → Idi na WeMail."),
                         color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
+                accId == null -> ImapForm(store, form!!, sign, onAdded = { id -> scope.launch { firstSync(id) } })
                 else -> {
                     val acc = state.accounts.find { it.id == accId }
                     if (acc != null) {
@@ -137,7 +167,7 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(acc.email, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text(t("Gmail · {0} razgovora preuzeto", state.conversations.count { it.accountId == acc.id }), color = wm.dim, fontSize = 12.sp)
+                                Text(t("{0} · {1} razgovora preuzeto", acc.provider.label, state.conversations.count { it.accountId == acc.id }), color = wm.dim, fontSize = 12.sp)
                             }
                         }
                         sign.error?.let { Text(it, color = wm.error, fontSize = 13.sp) }
@@ -159,28 +189,124 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
     }
 }
 
-/** Gumb „Prijavi se ponovno” za račun kojem je istekla Google dozvola. */
+/** Obrazac za IMAP račun (Yahoo, Outlook ili vlastiti poslužitelj). */
+@Composable
+private fun ImapForm(store: Store, p: Provider, sign: GoogleSignInState, onAdded: (String) -> Unit) {
+    val wm = LocalWm.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var email by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf("") }
+    var imapHost by remember { mutableStateOf(p.imapHost) }
+    var imapPort by remember { mutableStateOf("993") }
+    var smtpHost by remember { mutableStateOf(p.smtpHost) }
+    var smtpPort by remember { mutableStateOf(p.smtpPort.toString()) }
+    var testing by remember { mutableStateOf(false) }
+    val custom = p == Provider.IMAP
+
+    Text(when (p) {
+        Provider.YAHOO -> t("Yahoo traži lozinku za aplikacije: Yahoo račun → Sigurnost računa → Generiraj lozinku za aplikaciju. Običnu lozinku Yahoo ne prihvaća.")
+        Provider.OUTLOOK -> t("Outlook traži lozinku za aplikacije (Microsoft račun → Sigurnost → Lozinke za aplikacije, treba uključena prijava u dva koraka). Microsoft za neke račune više ne dopušta IMAP s lozinkom; ako prijava ne uspije, javi.")
+        else -> t("Upiši postavke koje ti je dao pružatelj e-pošte. SMTP port 465 = SSL, 587 = STARTTLS.")
+    }, color = wm.dim, fontSize = 12.sp)
+    Field(t("Adresa e-pošte"), email, KeyboardType.Email) { email = it.trim() }
+    Field(if (custom) t("Lozinka") else t("Lozinka za aplikacije"), pass, KeyboardType.Password, secret = true) { pass = it }
+    if (custom) {
+        Field(t("Korisničko ime (ako nije adresa)"), user, KeyboardType.Text) { user = it.trim() }
+        Field(t("IMAP poslužitelj"), imapHost, KeyboardType.Uri) { imapHost = it.trim() }
+        Field(t("IMAP port"), imapPort, KeyboardType.Number) { imapPort = it.filter(Char::isDigit) }
+        Field(t("SMTP poslužitelj"), smtpHost, KeyboardType.Uri) { smtpHost = it.trim() }
+        Field(t("SMTP port"), smtpPort, KeyboardType.Number) { smtpPort = it.filter(Char::isDigit) }
+    }
+    sign.error?.let { Text(it, color = wm.error, fontSize = 13.sp) }
+    val ok = email.contains("@") && pass.isNotEmpty() && imapHost.isNotBlank() && smtpHost.isNotBlank() && !testing
+    PillButton(if (testing) t("Provjera prijave…") else t("Prijavi se"), enabled = ok, modifier = Modifier.fillMaxWidth()) {
+        testing = true; sign.error = null
+        scope.launch {
+            try {
+                val acc = withContext(Dispatchers.IO) {
+                    val probe = com.egredzija.wemail.data.Account("probe", "", email, p, 0, auth = "password",
+                        imapHost = imapHost, imapPort = imapPort.toIntOrNull() ?: 993, smtpHost = smtpHost, smtpPort = smtpPort.toIntOrNull() ?: 465,
+                        user = user, secret = Crypto.encrypt(pass))
+                    com.egredzija.wemail.mail.ImapMail.test(probe)
+                    probe
+                }
+                if (store.value.accounts.any { it.email.equals(email, true) }) throw Exception(t("Taj račun je već dodan."))
+                val color = ACCOUNT_COLORS.firstOrNull { c -> store.value.accounts.none { it.color == c } } ?: ACCOUNT_COLORS[store.value.accounts.size % ACCOUNT_COLORS.size]
+                val added = store.addAccount(if (p == Provider.IMAP) email.substringAfter("@").substringBefore(".").replaceFirstChar { it.uppercase() } else p.label,
+                    email, p, color) { it.copy(auth = "password", imapHost = acc.imapHost, imapPort = acc.imapPort, smtpHost = acc.smtpHost, smtpPort = acc.smtpPort, user = acc.user, secret = acc.secret) }
+                    ?: throw Exception(t("Račun se ne može dodati."))
+                pass = ""
+                onAdded(added.id)
+            } catch (e: com.egredzija.wemail.mail.NeedsAuth) {
+                sign.error = t("Prijava odbijena: provjeri adresu i lozinku.")
+            } catch (e: Exception) {
+                sign.error = t("Spajanje nije uspjelo: {0}", e.message ?: e.javaClass.simpleName)
+            }
+            testing = false
+        }
+    }
+}
+
+/** Gumb „Prijavi se ponovno” za račun kojem je istekla dozvola ili je promijenjena lozinka. */
 @Composable
 fun ReauthButton(store: Store, accountId: String, label: String = t("Prijavi se ponovno")) {
     val ctx = LocalContext.current
+    val wm = LocalWm.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val sign = remember { GoogleSignInState() }
+    var askPass by remember { mutableStateOf(false) }
+    var pass by remember { mutableStateOf("") }
     val acc = store.value.accounts.find { it.id == accountId } ?: return
-    val start = rememberGoogleSignIn(sign) { _, _ ->
+    val startPhone = rememberGoogleSignIn(sign) { _, _ ->
         store.updateAccount(accountId) { it.copy(needsAuth = false) }
         runCatching { MailSync.syncAccount(ctx.applicationContext, store, accountId) }
     }
-    PillButton(if (sign.busy) t("Prijava…") else label, enabled = !sign.busy) { start(acc.email) }
-    sign.error?.let { Text(it, color = LocalWm.current.error, fontSize = 12.sp) }
+    PillButton(if (sign.busy) t("Prijava…") else label, enabled = !sign.busy) {
+        when (acc.auth) {
+            "browser" -> { sign.busy = true; sign.error = null; scope.launch {
+                try {
+                    val (email, refresh, _) = com.egredzija.wemail.mail.OAuthBrowser.signIn(ctx, acc.email)
+                    if (!email.equals(acc.email, true)) throw Exception(t("Google je vratio drugi račun ({0}).", email))
+                    val enc = withContext(Dispatchers.IO) { Crypto.encrypt(refresh) }
+                    store.updateAccount(accountId) { it.copy(secret = enc, needsAuth = false) }
+                    runCatching { MailSync.syncAccount(ctx.applicationContext, store, accountId) }
+                } catch (e: Exception) { sign.error = e.message }
+                sign.busy = false
+            } }
+            "password" -> askPass = true
+            else -> startPhone(acc.email)
+        }
+    }
+    sign.error?.let { Text(it, color = wm.error, fontSize = 12.sp) }
+    if (askPass) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askPass = false; pass = "" },
+        title = { Text(acc.email) },
+        text = { Field(if (acc.provider == Provider.IMAP) t("Lozinka") else t("Lozinka za aplikacije"), pass, KeyboardType.Password, secret = true) { pass = it } },
+        confirmButton = { androidx.compose.material3.TextButton(enabled = pass.isNotEmpty(), onClick = {
+            val p = pass; askPass = false; pass = ""; sign.busy = true
+            scope.launch {
+                try {
+                    val enc = withContext(Dispatchers.IO) { Crypto.encrypt(p).also { com.egredzija.wemail.mail.ImapMail.test(acc.copy(secret = it)) } }
+                    store.updateAccount(accountId) { it.copy(secret = enc, needsAuth = false) }
+                    runCatching { MailSync.syncAccount(ctx.applicationContext, store, accountId) }
+                } catch (e: Exception) { sign.error = t("Prijava odbijena: provjeri adresu i lozinku.") }
+                sign.busy = false
+            }
+        }) { Text(t("Prijavi se")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askPass = false; pass = "" }) { Text(t("Odustani")) } }
+    )
 }
 
 @Composable
-private fun Field(label: String, value: String, type: KeyboardType, onChange: (String) -> Unit) {
+private fun Field(label: String, value: String, type: KeyboardType, secret: Boolean = false, onChange: (String) -> Unit) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(12.dp))
         .padding(horizontal = 14.dp, vertical = 8.dp)) {
         Text(label, color = wm.dim, fontSize = 12.sp)
         BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = wm.fg, fontSize = 16.sp),
             keyboardOptions = KeyboardOptions(keyboardType = type),
+            visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             cursorBrush = SolidColor(wm.accentText), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
     }
 }

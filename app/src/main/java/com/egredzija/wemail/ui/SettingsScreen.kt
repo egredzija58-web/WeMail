@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.egredzija.wemail.data.ACCOUNT_COLORS
 import com.egredzija.wemail.data.ListLook
-import com.egredzija.wemail.data.MAX_ACCOUNTS
 import com.egredzija.wemail.data.NotifMode
 import com.egredzija.wemail.data.Store
 import com.egredzija.wemail.data.ThemeMode
@@ -109,9 +108,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                     }
                 }
                 Divider()
-                val canAdd = state.accounts.size < MAX_ACCOUNTS
-                ActionRow(if (canAdd) t("Dodaj račun") else t("Dodano je najviše računa"), if (canAdd) t("Gmail · još {0} od {1}", MAX_ACCOUNTS - state.accounts.size, MAX_ACCOUNTS) else t("Najviše {0} računa", MAX_ACCOUNTS),
-                    subColor = wm.dim) { if (canAdd) push(Screen.AddAccount) }
+                ActionRow(t("Dodaj račun"), t("Gmail, Outlook, Yahoo ili drugi IMAP"), subColor = wm.dim) { push(Screen.AddAccount) }
             }
 
             // ---- Izgled ----

@@ -94,7 +94,10 @@ class SmokeTest {
             compose.onNodeWithText("Dodaj račun").performClick()
             waitText("Odaberi vrstu računa")
             shot("02_dodaj_racun")
-            assertEquals(3, compose.onAllNodesWithText("Uskoro", substring = true).fetchSemanticsNodes().size)
+            waitText("Prijava u pregledniku")
+            compose.onNodeWithText("Yahoo").performClick()
+            waitText("Lozinka za aplikacije")
+            shot("02b_yahoo_obrazac")
         }
     }
 
@@ -146,6 +149,21 @@ class SmokeTest {
         }
         assertEquals("en", app.store.value.settings.lang)
         reset("hr")
+    }
+
+    @Test fun t4_manyAccountsTabs() {
+        reset(); seed()
+        val extra = (2..6).map { i -> Account("t$i", "Račun $i", "r$i@example.com", Provider.YAHOO, 0xFF3584E4 + i * 0x101010L, auth = "password") }
+        app.store.update { it.copy(accounts = it.accounts + extra) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
+            waitText("Sastanak u ponedjeljak")
+            shot("14_puno_racuna")
+            compose.onNodeWithText("Račun 6").performClick()
+            compose.mainClock.advanceTimeBy(1000)
+            shot("15_zadnja_kartica")
+        }
+        reset()
     }
 
     @Test fun t3_gmailParse() {

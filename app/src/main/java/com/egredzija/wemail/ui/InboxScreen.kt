@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -265,6 +266,21 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             val selColor = tabAcc?.let { wm.text(Color(it.color)) }
             val trayBg = wm.bg
             val lastIdx = tabs.size - 1
+            // Više od 4 kartice: kartice fiksne širine koje se vodoravno pomiču.
+            val scrollTabs = tabs.size > 4
+            val tabScroll = rememberScrollState()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val tabWpx = with(density) { TAB_W.dp.toPx() }; val tabGapPx = with(density) { 2.dp.toPx() }
+            LaunchedEffect(activeIdx, scrollTabs) {
+                if (scrollTabs) {
+                    val x = (activeIdx * (tabWpx + tabGapPx)).toInt()
+                    val viewW = tabScroll.viewportSize
+                    if (x < tabScroll.value) tabScroll.animateScrollTo(x)
+                    else if (viewW > 0 && x + tabWpx > tabScroll.value + viewW) tabScroll.animateScrollTo((x + tabWpx - viewW).toInt())
+                }
+            }
+            val atFirstEdge = activeIdx == 0 && (!scrollTabs || tabScroll.value == 0)
+            val atLastEdge = activeIdx == lastIdx && (!scrollTabs || tabScroll.value >= tabScroll.maxValue)
             Column(
                 Modifier.weight(1f).fillMaxWidth().background(trayBg).drawWithContent {
                     drawContent()
@@ -274,10 +290,11 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                         val B = size.height - (TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp.toPx()
                         val tb = B + TAB_ACTIVE_H.dp.toPx() - sw / 2
                         val n = tabs.size
-                        val tw = (size.width - 2 * pad - gap * (n - 1)) / n
-                        val x0 = (pad + activeIdx * (tw + gap)).coerceAtLeast(L)
-                        val x1 = (pad + activeIdx * (tw + gap) + tw).coerceAtMost(R)
-                        val first = activeIdx == 0; val last = activeIdx == n - 1
+                        val tw = if (scrollTabs) tabWpx else (size.width - 2 * pad - gap * (n - 1)) / n
+                        val xs = pad + activeIdx * (tw + gap) - (if (scrollTabs) tabScroll.value.toFloat() else 0f)
+                        val x0 = xs.coerceIn(L, R); val x1 = (xs + tw).coerceIn(L, R)
+                        val first = if (scrollTabs) xs <= L + 1f else activeIdx == 0
+                        val last = if (scrollTabs) xs + tw >= R - 1f else activeIdx == n - 1
                         val p = Path().apply {
                             moveTo(L, T + r); quadraticTo(L, T, L + r, T); lineTo(R - r, T); quadraticTo(R, T, R, T + r)
                             if (last) lineTo(R, tb - tr) else { lineTo(R, B - r); quadraticTo(R, B, R - r, B); lineTo(x1, B); lineTo(x1, tb - tr) }
@@ -291,7 +308,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
-                        bottomStart = if (activeIdx == 0) 0.dp else 14.dp, bottomEnd = if (activeIdx == lastIdx) 0.dp else 14.dp)).background(wm.view)) {
+                        bottomStart = if (atFirstEdge) 0.dp else 14.dp, bottomEnd = if (atLastEdge) 0.dp else 14.dp)).background(wm.view)) {
                         if (pinned.isNotEmpty()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))) {
                                 Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -363,7 +380,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 }
                 // Kartice
                 Row(
-                    Modifier.fillMaxWidth().height((TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp).padding(start = 8.dp, end = 8.dp, bottom = TAB_PAD_BOTTOM.dp),
+                    Modifier.fillMaxWidth().height((TAB_ACTIVE_H + TAB_PAD_BOTTOM).dp).padding(start = 8.dp, end = 8.dp, bottom = TAB_PAD_BOTTOM.dp)
+                        .then(if (scrollTabs) Modifier.horizontalScroll(tabScroll) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     tabs.forEachIndexed { i, acc ->
@@ -371,7 +389,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                         val c = acc?.let { Color(it.color) } ?: wm.accent
                         val n = unreadOf(acc?.id)
                         Box(
-                            Modifier.weight(1f).padding(top = if (on) 0.dp else 3.dp).height(if (on) TAB_ACTIVE_H.dp else 36.dp)
+                            (if (scrollTabs) Modifier.width(TAB_W.dp) else Modifier.weight(1f)).padding(top = if (on) 0.dp else 3.dp).height(if (on) TAB_ACTIVE_H.dp else 36.dp)
                                 .clip(if (on) RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp) else RoundedCornerShape(10.dp))
                                 .background(if (on) wm.view else Color.Transparent)
                                 .clickable(role = Role.Tab) { tab = acc?.id; folder = null },
@@ -480,7 +498,7 @@ private fun EmptyAccounts(onAdd: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text(t("Dobro došao u WeMail"), color = wm.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text(t("Dodaj svoj Gmail račun. Prijava ide preko Googlea, lozinku nikad ne upisuješ u WeMail. Možeš dodati do 3 računa."),
+        Text(t("Dodaj svoj račun: Gmail, Outlook, Yahoo ili bilo koji IMAP."),
             color = wm.dim, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
         PillButton(t("Dodaj račun"), modifier = Modifier.fillMaxWidth(), onClick = onAdd)
@@ -767,6 +785,8 @@ class Undo(val text: String, val restore: () -> Unit)
 
 private fun deleteUndo(store: Store, id: String): Undo? =
     store.deleteConv(id)?.let { d -> Undo(t("Obrisano: {0}", d.subject)) { store.restoreConv(d) } }
+
+private const val TAB_W = 112
 
 /** Zadani naziv prve kartice („Svi”) prati jezik; vlastiti naziv ostaje kako je upisan. */
 fun allTabLabel(name: String) = if (name == "Svi") t("Svi") else name

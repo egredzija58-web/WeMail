@@ -2,12 +2,16 @@ package com.egredzija.wemail.data
 
 import com.egredzija.wemail.i18n.t
 
-/** Vrsta računa. Za sada radi samo Gmail (Google prijava); ostali dolaze kasnije. */
-enum class Provider(private val hrLabel: String, private val hrNote: String, val ready: Boolean) {
-    GMAIL("Gmail", "Google račun s telefona, prijava preko Googlea", true),
-    OUTLOOK("Outlook / Hotmail", "Uskoro", false),
-    YAHOO("Yahoo", "Uskoro", false),
-    IMAP("Drugi (IMAP)", "Uskoro", false);
+/**
+ * Vrsta računa. Gmail ide preko Gmail API-ja (Google prijava), ostali preko IMAP-a i SMTP-a.
+ * Zadani poslužitelji su u [imapHost]/[smtpHost]; za „Drugi” ih upisuje korisnik.
+ */
+enum class Provider(private val hrLabel: String, private val hrNote: String, val ready: Boolean,
+                    val imapHost: String = "", val smtpHost: String = "", val smtpPort: Int = 465) {
+    GMAIL("Gmail", "Google prijava (s telefona ili u pregledniku)", true),
+    OUTLOOK("Outlook / Hotmail", "IMAP · lozinka za aplikacije", true, "outlook.office365.com", "smtp-mail.outlook.com", 587),
+    YAHOO("Yahoo", "IMAP · lozinka za aplikacije", true, "imap.mail.yahoo.com", "smtp.mail.yahoo.com", 465),
+    IMAP("Drugi (IMAP)", "Vlastiti IMAP i SMTP poslužitelj", true);
 
     val label: String get() = t(hrLabel)
     val note: String get() = t(hrNote)
@@ -36,8 +40,19 @@ data class Account(
     /** Jesu li mape računa otvorene u bočnom izborniku (pamti se). */
     val foldersOpen: Boolean = true,
     /** Google traži ponovnu prijavu (istekla ili opozvana dozvola). */
-    val needsAuth: Boolean = false
-)
+    val needsAuth: Boolean = false,
+    /** Gmail: "gis" (Google račun s telefona) ili "browser" (prijava u pregledniku, refresh token). Ostali: "password". */
+    val auth: String = "gis",
+    /** IMAP/SMTP postavke (za Gmail prazno). smtpPort 465 = SSL, 587 = STARTTLS. */
+    val imapHost: String = "", val imapPort: Int = 993,
+    val smtpHost: String = "", val smtpPort: Int = 465,
+    val user: String = "",
+    /** Šifrirano Android Keystoreom: lozinka (IMAP) ili refresh token (Gmail u pregledniku). */
+    val secret: String = ""
+) {
+    val isImap: Boolean get() = provider != Provider.GMAIL
+}
+
 
 enum class AttKind(val ext: String) { IMAGE("JPG"), PNG("PNG"), VIDEO("MP4"), PDF("PDF"), DOC("DOCX"), SHEET("XLSX"), ZIP("ZIP"), FILE("DAT") }
 
@@ -139,7 +154,6 @@ data class Settings(
     val autoUpdate: Boolean = true
 )
 
-const val MAX_ACCOUNTS = 3
 
 /** Zadane boje računa, redom kako se dodaju (kao u gWorku). */
 val ACCOUNT_COLORS = listOf(

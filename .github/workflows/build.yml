@@ -70,6 +70,8 @@ jobs:
       - name: Build release APK
         env:
           WEMAIL_KEYSTORE: ${{ runner.temp }}/release.jks
+          GOOGLE_BROWSER_CLIENT_ID: ${{ secrets.GOOGLE_BROWSER_CLIENT_ID }}
+          GOOGLE_BROWSER_CLIENT_SECRET: ${{ secrets.GOOGLE_BROWSER_CLIENT_SECRET }}
         run: |
           set -o pipefail
           chmod +x gradlew

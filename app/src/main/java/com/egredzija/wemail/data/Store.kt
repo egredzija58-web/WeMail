@@ -48,10 +48,9 @@ class Store(context: Context) {
 
     // ---- računi ----
 
-    fun addAccount(name: String, email: String, provider: Provider, color: Long): Account? {
-        if (value.accounts.size >= MAX_ACCOUNTS) return null
+    fun addAccount(name: String, email: String, provider: Provider, color: Long, setup: (Account) -> Account = { it }): Account? {
         if (value.accounts.any { it.email.equals(email.trim(), true) }) return null
-        val acc = Account(UUID.randomUUID().toString().take(8), name.ifBlank { provider.label }, email.trim(), provider, color)
+        val acc = setup(Account(UUID.randomUUID().toString().take(8), name.ifBlank { provider.label }, email.trim(), provider, color))
         update { s -> s.copy(accounts = s.accounts + acc) }
         return acc
     }
@@ -137,7 +136,9 @@ class Store(context: Context) {
         val merged = fresh.map { f ->
             val o = byRemote[f.remote] ?: return@map f
             val ids = f.messages.map { it.id }.toSet()
-            val pending = o.messages.filter { it.mine && it.status != "sent" && it.id !in ids }
+            val rfcs = f.messages.map { it.rfcId }.toSet()
+            // Moji mailovi koji se još šalju, nisu poslani, ili su poslani SMTP-om a poslužitelj ih još nije spremio u Poslano.
+            val pending = o.messages.filter { it.mine && it.id !in ids && (it.status != "sent" || (it.rfcId.isNotEmpty() && it.rfcId !in rfcs && System.currentTimeMillis() - it.time < 2 * 86_400_000L)) }
             f.copy(id = o.id, pinned = o.pinned && f.folder == "inbox", muted = o.muted, shade = o.shade,
                 messages = (f.messages + pending).sortedBy { it.time })
         }
@@ -223,6 +224,8 @@ class Store(context: Context) {
     private fun encAcc(a: Account) = JSONObject().put("id", a.id).put("name", a.name).put("email", a.email)
         .put("provider", a.provider.name).put("color", a.color).put("notif", a.notif.name)
         .put("pinned", JSONArray(a.pinnedFolders.toList())).put("fOpen", a.foldersOpen).put("reauth", a.needsAuth)
+        .put("auth", a.auth).put("iHost", a.imapHost).put("iPort", a.imapPort).put("sHost", a.smtpHost).put("sPort", a.smtpPort)
+        .put("user", a.user).put("secret", a.secret)
 
     private fun decAcc(o: JSONObject) = Account(
         o.getString("id"), o.getString("name"), o.getString("email"),
@@ -230,7 +233,9 @@ class Store(context: Context) {
         o.getLong("color"), runCatching { NotifMode.valueOf(o.getString("notif")) }.getOrDefault(NotifMode.SYSTEM),
         o.optJSONArray("pinned").strs().toSet(),
         o.optBoolean("fOpen", true),
-        o.optBoolean("reauth")
+        o.optBoolean("reauth"),
+        o.optString("auth", "gis"), o.optString("iHost"), o.optInt("iPort", 993), o.optString("sHost"), o.optInt("sPort", 465),
+        o.optString("user"), o.optString("secret")
     )
 
     private fun encPerson(p: Person) = JSONObject().put("n", p.name).put("e", p.email).put("c", p.color)

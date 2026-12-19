@@ -131,7 +131,7 @@ object GmailParse {
         return ""
     }
 
-    private fun htmlToText(html: String): String =
+    fun htmlToText(html: String): String =
         Html.fromHtml(html.replace(Regex("(?is)<(style|script)[^>]*>.*?</\\1>"), ""), Html.FROM_HTML_MODE_COMPACT)
             .toString().replace('\uFFFC', ' ').replace(Regex("\n{3,}"), "\n\n").trim()
 
@@ -165,7 +165,7 @@ object GmailParse {
     }
 
     /** Odvaja citirani dio („Dana … je napisao:” / „On … wrote:” / retci s >) od novog teksta. */
-    private fun splitQuote(body: String): Triple<String, String, String> {
+    fun splitQuote(body: String): Triple<String, String, String> {
         val lines = body.lines()
         val idx = lines.indexOfFirst { l ->
             val t = l.trim()
@@ -226,7 +226,10 @@ object MailSync {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun token(ctx: Context, store: Store, acc: Account): String {
-        val tok = runCatching { GoogleAuth.tokenBlocking(ctx, acc.email) }.getOrElse { throw IOException(t("Nema veze s Googleom"), it) }
+        val tok = runCatching {
+            if (acc.auth == "browser") OAuthBrowser.accessToken(acc.email, Crypto.decrypt(acc.secret))
+            else GoogleAuth.tokenBlocking(ctx, acc.email)
+        }.getOrElse { throw IOException(t("Nema veze s Googleom"), it) }
         if (tok == null) {
             store.updateAccount(acc.id) { it.copy(needsAuth = true) }
             throw NeedsAuth(acc.email)
@@ -241,6 +244,7 @@ object MailSync {
      */
     suspend fun syncAccount(ctx: Context, store: Store, accountId: String): List<Pair<Conversation, Message>> = withContext(Dispatchers.IO) {
         val acc = store.value.accounts.find { it.id == accountId } ?: return@withContext emptyList()
+        if (acc.isImap) return@withContext ImapMail.sync(store, acc.id)
         val api = GmailApi(token(ctx, store, acc))
         val ids = (api.threads("INBOX", 40) + api.threads("SENT", 15) + api.threads("SPAM", 10)).distinctBy { it.first }
         val old = store.value.conversations.filter { it.accountId == acc.id }
@@ -289,7 +293,6 @@ object MailSync {
         val c = store.value.conversations.find { it.id == convId } ?: throw IOException(t("Razgovor ne postoji"))
         val m = c.messages.find { it.id == msgId } ?: throw IOException(t("Poruka ne postoji"))
         val acc = store.value.accounts.find { it.id == c.accountId } ?: throw IOException(t("Račun ne postoji"))
-        val api = GmailApi(token(ctx, store, acc))
         val me = acc.email.lowercase()
         val earlier = c.messages.filter { it.id != msgId && it.status == "sent" }
         val (to, cc, subject) = if (earlier.isEmpty()) {
@@ -303,6 +306,13 @@ object MailSync {
         }
         if (to.isEmpty()) throw IOException(t("Nema primatelja"))
         val replyTo = earlier.lastOrNull { it.rfcId.isNotEmpty() }?.rfcId
+        if (acc.isImap) {
+            val rfc = ImapMail.send(store, acc, to, cc, subject, m.body, replyTo)
+            val root = c.remote.ifEmpty { rfc.trim().removePrefix("<").removeSuffix(">").lowercase() }
+            store.updateConv(convId) { cv -> cv.copy(remote = root, messages = cv.messages.map { if (it.id == msgId) it.copy(status = "sent", to = to + cc, rfcId = rfc) else it }) }
+            return@withContext msgId
+        }
+        val api = GmailApi(token(ctx, store, acc))
         val (newId, threadId) = api.send(mime(acc.email, to, cc, subject, m.body, replyTo), c.remote.ifEmpty { null })
         store.updateConv(convId) { cv ->
             cv.copy(remote = threadId, messages = cv.messages.map { if (it.id == msgId) it.copy(id = newId, status = "sent", to = to + cc) else it })
@@ -318,7 +328,8 @@ object MailSync {
             val res = runCatching {
                 val dir = File(ctx.cacheDir, "att/${a.remoteMsg}").apply { mkdirs() }
                 val f = File(dir, a.name.replace(Regex("""[\\/:*?"<>|]"""), "_"))
-                if (!f.exists() || f.length() == 0L) f.writeBytes(GmailApi(token(ctx, store, acc)).attachment(a.remoteMsg, a.remoteId))
+                if (!f.exists() || f.length() == 0L) f.writeBytes(
+                    if (acc.isImap) ImapMail.attachment(store, acc, a) else GmailApi(token(ctx, store, acc)).attachment(a.remoteMsg, a.remoteId))
                 f
             }
             withContext(Dispatchers.Main) {
@@ -335,24 +346,24 @@ object MailSync {
 
     /** Promjene iz aplikacije (pročitano, mape, brisanje) šalju se na Gmail u pozadini. */
     fun remote(ctx: Context, store: Store) = object : Remote {
-        private fun run(c: Conversation, f: (GmailApi) -> Unit) {
+        private fun run(c: Conversation, imap: (() -> Unit)? = null, f: (GmailApi) -> Unit) {
             if (c.remote.isEmpty()) return
             val acc = store.value.accounts.find { it.id == c.accountId } ?: return
             io.launch {
-                runCatching { f(GmailApi(token(ctx, store, acc))) }.onFailure { e ->
+                runCatching { if (acc.isImap) imap?.invoke() else f(GmailApi(token(ctx, store, acc))) }.onFailure { e ->
                     withContext(Dispatchers.Main) { Toast.makeText(ctx, t("Gmail: {0}", e.message), Toast.LENGTH_SHORT).show() }
                 }
             }
         }
-        override fun read(c: Conversation, unread: Boolean) = run(c) { if (unread) it.modify(c.remote, listOf("UNREAD"), emptyList()) else it.modify(c.remote, emptyList(), listOf("UNREAD")) }
-        override fun move(c: Conversation, folder: String) = run(c) {
+        override fun read(c: Conversation, unread: Boolean) = run(c, { ImapMail.setSeen(store, c, !unread) }) { if (unread) it.modify(c.remote, listOf("UNREAD"), emptyList()) else it.modify(c.remote, emptyList(), listOf("UNREAD")) }
+        override fun move(c: Conversation, folder: String) = run(c, { ImapMail.move(store, c, folder) }) {
             when (folder) {
                 "inbox" -> it.modify(c.remote, listOf("INBOX"), listOf("SPAM"))
                 "archive" -> it.modify(c.remote, emptyList(), listOf("INBOX", "SPAM"))
                 "spam" -> it.modify(c.remote, listOf("SPAM"), listOf("INBOX"))
             }
         }
-        override fun trash(c: Conversation) = run(c) { it.trash(c.remote) }
-        override fun untrash(c: Conversation) = run(c) { it.untrash(c.remote) }
+        override fun trash(c: Conversation) = run(c, { ImapMail.trash(store, c) }) { it.trash(c.remote) }
+        override fun untrash(c: Conversation) = run(c, { ImapMail.untrash(store, c) }) { it.untrash(c.remote) }
     }
 }

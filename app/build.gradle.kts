@@ -14,9 +14,12 @@ android {
         targetSdk = 35
         // 0.0.x je bila testna verzija s lažnim mailovima. Prava aplikacija (Gmail) kreće od 0.1.0;
         // svaki novi build +1 u zadnjem broju (0.1.1, 0.1.2 …).
-        versionCode = 27
-        versionName = "0.1.3"
+        versionCode = 28
+        versionName = "0.1.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Google „Desktop” OAuth klijent za prijavu u pregledniku (GitHub tajne, ne u repozitoriju).
+        buildConfigField("String", "GOOGLE_BROWSER_ID", "\"${System.getenv("GOOGLE_BROWSER_CLIENT_ID") ?: ""}\"")
+        buildConfigField("String", "GOOGLE_BROWSER_SECRET", "\"${System.getenv("GOOGLE_BROWSER_CLIENT_SECRET") ?: ""}\"")
     }
 
     // Pravi ključ dolazi iz GitHub tajni (RELEASE_KEYSTORE_B64, RELEASE_KEY_PASSWORD); nikad nije u repozitoriju.
@@ -66,6 +69,9 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Google prijava (AuthorizationClient) za Gmail.
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+    // IMAP i SMTP (Yahoo, Outlook, drugi poslužitelji).
+    implementation("com.sun.mail:android-mail:1.6.7")
+    implementation("com.sun.mail:android-activation:1.6.7")
 
     // Testovi na emulatoru (GitHub Actions, workflow „UI test”).
     androidTestImplementation(composeBom)
