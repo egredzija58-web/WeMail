@@ -51,11 +51,11 @@ object FakeMail {
     private class Notice(val subject: String, val body: String)
 
     private val NOTICES = listOf(
-        Notice("Vaš račun za studeni", "Račun je dostupan u korisničkom pretincu. Rok plaćanja je 15 dana."),
-        Notice("[wemail] Novi pull request", "Dodana tamna tema za ekran postavki. Pregledaj promjene."),
+        Notice("Vaš račun za studeni", "Račun je dostupan u korisničkom pretincu na www.hep.hr. Rok plaćanja je 15 dana."),
+        Notice("[wemail] Novi pull request", "Dodana tamna tema za ekran postavki. Pregledaj promjene: https://github.com/egredzija58-web/WeMail/pulls"),
         Notice("Narudžba je dostavljena", "Hvala na kupnji! Ocijenite dostavu."),
         Notice("Podsjetnik: produljenje osiguranja", "Vaša polica ističe za 14 dana."),
-        Notice("Potvrda rezervacije", "Vaša rezervacija je potvrđena. Veselimo se vašem dolasku!")
+        Notice("Potvrda rezervacije", "Vaša rezervacija je potvrđena. Lokacija: https://maps.google.com/?q=Zagreb Veselimo se vašem dolasku!")
     )
 
     private val SIGS = listOf("Pozdrav", "Lp", "Srdačan pozdrav", "Hvala")

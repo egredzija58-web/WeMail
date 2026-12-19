@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Outbox
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -111,6 +112,7 @@ val FOLDERS: List<Triple<String, String, ImageVector>> = listOf(
     Triple("inbox", "Pristigla pošta", Icons.Outlined.Inbox),
     Triple("sent", "Poslano", Icons.Outlined.Send),
     Triple("drafts", "Skice", Icons.Outlined.Drafts),
+    Triple("outbox", "Izlazna pošta", Icons.Outlined.Outbox),
     Triple("archive", "Arhiva", Icons.Outlined.Archive),
     Triple("spam", "Neželjena pošta", Icons.Outlined.Report),
     Triple("trash", "Smeće", Icons.Outlined.Delete),
@@ -161,7 +163,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     val inTab = state.conversations.filter { tab == null || it.accountId == tab }
     val shown = when (val f = folder?.second) {
         null, "inbox" -> inTab.filter { it.folder == "inbox" && (folder == null || it.accountId == folder!!.first) }
-        "sent" -> inTab.filter { c -> c.messages.any { it.mine } && (it_acc(c, folder)) }
+        "sent" -> inTab.filter { c -> c.messages.any { it.mine && it.status == "sent" } && (it_acc(c, folder)) }
+        "outbox" -> inTab.filter { c -> c.messages.any { it.status == "failed" } && it_acc(c, folder) }
         else -> inTab.filter { it.folder == f && it_acc(it, folder) }
     }
     val pinned = shown.filter { it.pinned }
@@ -312,7 +315,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 val sections = listOf("new" to newOnes, "read" to readOnes).filter { it.second.isNotEmpty() }
                                 if (rest.isEmpty()) item {
                                     Text(
-                                        if (folder != null && folder?.second !in listOf("inbox", "sent")) "Mapa je prazna. Razgovor premjestiš ovamo dugim pritiskom na njega → Premjesti u mapu."
+                                        if (folder?.second == "outbox") "Nema neposlanih mailova. Mail koji ne uspije otići čeka ovdje dok ga ne pošalješ ponovno."
+                                        else if (folder != null && folder?.second !in listOf("inbox", "sent")) "Mapa je prazna. Razgovor premjestiš ovamo dugim pritiskom na njega → Premjesti u mapu."
                                         else "Nema mailova. Povuci listu prema dolje i drži ili dodirni sinkronizaciju gore lijevo.",
                                         color = wm.dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp)
                                     )
@@ -327,7 +331,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                             val h = 1.dp.toPx()
                                             drawRect(wm.border, topLeft = Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
                                         }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                            Text(if (key == "new") "Novi · ${list.size}" else "Pročitani · ${list.size}",
+                                            Text(if (key == "new") "Nepročitani · ${list.size}" else "Pročitani · ${list.size}",
                                                 color = fit(tint, mix(segBg, tint, 0.16f), wm.fg), fontWeight = FontWeight.Bold, fontSize = 13.sp,
                                                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(segBg, tint, 0.16f)).padding(horizontal = 12.dp, vertical = 3.dp))
                                         }
@@ -712,7 +716,11 @@ private fun FolderDrawer(
                         val on = folder?.first == a.id && folder?.second == id
                         val pinnedF = id in a.pinnedFolders
                         val selBg = wm.soft(wm.accent, wm.bg)
-                        val count = if (id == "inbox") store.value.conversations.count { it.accountId == a.id && it.unread && it.folder == "inbox" } else 0
+                        val count = when (id) {
+                            "inbox" -> store.value.conversations.count { it.accountId == a.id && it.unread && it.folder == "inbox" }
+                            "outbox" -> store.value.conversations.count { it.accountId == a.id && it.messages.any { m -> m.status == "failed" } }
+                            else -> 0
+                        }
                         Row(
                             Modifier.padding(start = 12.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) selBg else Color.Transparent),
                             verticalAlignment = Alignment.CenterVertically

@@ -32,6 +32,7 @@ object Notifier {
     private const val CH_QUIET = "wm_quiet"
     private const val CH_VIBRATE = "wm_vibrate"
     private const val CH_SILENT = "wm_silent"
+    private const val CH_SEND = "wm_send"
     private const val GROUP = "wemail_all"
     private const val SUMMARY_ID = 900_000
     private const val ORANGE = 0xFFE95420.toInt()
@@ -45,6 +46,7 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(CH_VIBRATE, "Novi mailovi (samo vibracija)", NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 250, 120, 250)
         })
+        nm.createNotificationChannel(NotificationChannel(CH_SEND, "Neuspjelo slanje", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_SILENT, "Novi mailovi (nečujno)", NotificationManager.IMPORTANCE_MIN).apply {
             setSound(null, null); enableVibration(false); setShowBadge(true)
         })
@@ -127,6 +129,35 @@ object Notifier {
             nm.notify(SUMMARY_ID, summary)
         }
     }
+
+    /** Mail nije poslan dok aplikacija nije otvorena. Za uspješno slanje nema obavijesti. */
+    fun sendFailed(ctx: Context, item: com.egredzija.wemail.ui.Outbox.Item) {
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val id = ("send" + item.msgId).hashCode()
+        val open = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("conv", item.convId)
+        }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val retry = PendingIntent.getBroadcast(ctx, id, Intent(ctx, com.egredzija.wemail.ui.SendRetryReceiver::class.java)
+            .putExtra("conv", item.convId).putExtra("msg", item.msgId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val text = "${item.subject} → ${item.to}\nNema veze s poslužiteljem. Mail čeka u Izlaznoj pošti."
+        val n = NotificationCompat.Builder(ctx, CH_SEND)
+            .setSmallIcon(R.drawable.ic_stat_wemail)
+            .setContentTitle("Mail nije poslan")
+            .setContentText("${item.subject} → ${item.to}")
+            .setSubText(item.accountName)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setColor(ORANGE)
+            .setContentIntent(open)
+            .addAction(0, "Pokušaj ponovno", retry)
+            .addAction(0, "Otvori", open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(id, n)
+    }
+
+    fun cancelSendFailed(ctx: Context, msgId: String) = NotificationManagerCompat.from(ctx).cancel(("send" + msgId).hashCode())
 
     /** Pri otvaranju aplikacije zaboravi retke sažetka. */
     fun resetSummary(ctx: Context) {

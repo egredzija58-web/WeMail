@@ -105,24 +105,38 @@ class Store(context: Context) {
 
     fun restoreConv(c: Conversation) = update { s -> s.copy(conversations = listOf(c) + s.conversations) }
 
-    fun reply(convId: String, text: String) {
-        val conv = value.conversations.find { it.id == convId } ?: return
-        val acc = value.accounts.find { it.id == conv.accountId } ?: return
+    /** Vraća id nove poruke (status „sending”). */
+    fun reply(convId: String, text: String): String? {
+        val conv = value.conversations.find { it.id == convId } ?: return null
+        val acc = value.accounts.find { it.id == conv.accountId } ?: return null
         val me = Person("Ja", acc.email, 0xFF3584E4)
         val others = conv.participants.filter { it.email != acc.email }.map { it.name }
-        val msg = Message(UUID.randomUUID().toString(), me, true, others, System.currentTimeMillis(), text, "Poslano iz WeMaila")
+        val msg = Message(UUID.randomUUID().toString(), me, true, others, System.currentTimeMillis(), text, "Poslano iz WeMaila", status = "sending")
         update { s ->
             val updated = conv.copy(messages = conv.messages + msg, unread = false)
             s.copy(conversations = listOf(updated) + s.conversations.filter { it.id != convId })
         }
+        return msg.id
     }
 
-    fun newConversation(accountId: String, to: String, subject: String, body: String) {
-        val acc = value.accounts.find { it.id == accountId } ?: return
+    /** Vraća (id razgovora, id poruke). */
+    fun newConversation(accountId: String, to: String, subject: String, body: String): Pair<String, String>? {
+        val acc = value.accounts.find { it.id == accountId } ?: return null
         val me = Person("Ja", acc.email, 0xFF3584E4)
-        val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, "Poslano iz WeMaila")
+        val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, "Poslano iz WeMaila", status = "sending")
         val conv = Conversation(UUID.randomUUID().toString(), accountId, subject.ifBlank { "(bez teme)" }, "inbox", listOf(msg), unread = false)
         update { s -> s.copy(conversations = listOf(conv) + s.conversations) }
+        return conv.id to msg.id
+    }
+
+    fun setStatus(convId: String, msgId: String, status: String) =
+        updateConv(convId) { c -> c.copy(messages = c.messages.map { if (it.id == msgId) it.copy(status = status) else it }) }
+
+    /** Poništeno slanje: makni poruku; ako je bila jedina, makni cijeli razgovor. */
+    fun removeMsg(convId: String, msgId: String) = update { s ->
+        val c = s.conversations.find { it.id == convId } ?: return@update s
+        val rest = c.messages.filter { it.id != msgId }
+        s.copy(conversations = if (rest.isEmpty()) s.conversations.filter { it.id != convId } else s.conversations.map { if (it.id == convId) c.copy(messages = rest) else it })
     }
 
     /** Otvoreni razgovor postaje pročitan i ide na vrh pročitanih (zadnji pročitani je prvi). */
@@ -183,11 +197,11 @@ class Store(context: Context) {
 
     private fun encMsg(m: Message) = JSONObject().put("id", m.id).put("from", encPerson(m.from)).put("mine", m.mine)
         .put("to", JSONArray(m.to)).put("t", m.time).put("b", m.body).put("sig", m.signature)
-        .put("q", m.quote).put("qf", m.quoteFrom).put("att", JSONArray().apply { m.attachments.forEach { put(encAtt(it)) } })
+        .put("q", m.quote).put("qf", m.quoteFrom).put("att", JSONArray().apply { m.attachments.forEach { put(encAtt(it)) } }).put("st", m.status)
 
     private fun decMsg(o: JSONObject) = Message(o.getString("id"), decPerson(o.getJSONObject("from")), o.optBoolean("mine"),
         o.optJSONArray("to").strs(), o.getLong("t"), o.getString("b"), o.optString("sig"), o.optString("q"), o.optString("qf"),
-        o.optJSONArray("att").objs().map(::decAtt))
+        o.optJSONArray("att").objs().map(::decAtt), o.optString("st", "sent").let { if (it == "sending") "failed" else it })
 
     private fun encConv(c: Conversation) = JSONObject().put("id", c.id).put("acc", c.accountId).put("subj", c.subject)
         .put("folder", c.folder).put("unread", c.unread).put("pinned", c.pinned).put("muted", c.muted)
@@ -202,7 +216,7 @@ class Store(context: Context) {
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
-        .put("threadView", s.threadView)
+        .put("threadView", s.threadView).put("failSend", s.failSend)
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
@@ -214,6 +228,7 @@ class Store(context: Context) {
         o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),
         o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi"),
         threadView = o.optString("threadView", "default"),
+        failSend = o.optBoolean("failSend"),
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

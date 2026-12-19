@@ -54,7 +54,9 @@ data class Message(
     val signature: String = "",
     val quote: String = "",
     val quoteFrom: String = "",
-    val attachments: List<Attachment> = emptyList()
+    val attachments: List<Attachment> = emptyList(),
+    /** Samo za moje mailove: sending | sent | failed. */
+    val status: String = "sent"
 )
 
 data class Conversation(
@@ -107,7 +109,9 @@ data class Settings(
     val allTabName: String = "Svi",
     val blocked: List<Blocked> = emptyList(),
     /** Prvi prikaz otvorenog razgovora: default (kao dosad, Poruke) | chat | full. Gumb u razgovoru i dalje mijenja prikaz. */
-    val threadView: String = "default"
+    val threadView: String = "default",
+    /** Testna verzija: svako slanje završi s „Nije poslano”. */
+    val failSend: Boolean = false
 )
 
 const val MAX_ACCOUNTS = 3

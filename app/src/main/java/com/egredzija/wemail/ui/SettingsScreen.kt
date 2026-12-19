@@ -232,6 +232,10 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             GroupTitle("Testna verzija")
             BoxedList {
                 ActionRow("Obriši sve lažne mailove", "Računi ostaju") { store.update { it.copy(conversations = emptyList()) } }
+                Divider()
+                SwitchRow("Simuliraj neuspjelo slanje", "Svaki poslani mail završi kao „Nije poslano”, da isprobaš ponovni pokušaj i Izlaznu poštu", s.failSend) { v ->
+                    store.settings { it.copy(failSend = v) }
+                }
             }
             Spacer(Modifier.height(20.dp))
             val danger = wm.errorBg

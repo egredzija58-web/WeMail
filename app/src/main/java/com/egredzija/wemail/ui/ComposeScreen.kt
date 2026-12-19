@@ -59,8 +59,9 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 Box(Modifier.padding(end = 4.dp).height(36.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (canSend) wm.accentFill else mix(wm.header, wm.fg, 0.12f))
                     .clickable(enabled = canSend) {
-                        store.newConversation(acc.id, to.trim(), subject.trim(), body.trim())
-                        Toast.makeText(ctx, "Poslano (testna verzija, ništa nije stvarno poslano)", Toast.LENGTH_SHORT).show()
+                        store.newConversation(acc.id, to.trim(), subject.trim(), body.trim())?.let { (cid, mid) ->
+                            Outbox.send(store, ctx, Outbox.Item(cid, mid, acc.id, acc.name, to.trim(), subject.trim().ifBlank { "(bez teme)" }, body.trim(), newConv = true))
+                        }
                         back()
                     }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                     Text("Pošalji", color = if (canSend) Color.White else wm.dim, fontWeight = FontWeight.Bold, fontSize = 14.sp)

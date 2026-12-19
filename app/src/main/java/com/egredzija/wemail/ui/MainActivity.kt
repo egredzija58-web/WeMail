@@ -16,6 +16,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -108,6 +112,8 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
     }
 
     fun push(s: Screen) { stack.add(s) }
+    // Poništen novi mail: vrati ga u Novi mail.
+    LaunchedEffect(Outbox.reopen) { Outbox.reopen?.let { stack.add(it); Outbox.reopen = null } }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     BackHandler(enabled = stack.size > 1) { pop() }
 
@@ -120,6 +126,10 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
                 Screen.Settings -> SettingsScreen(store, ::pop, ::push)
                 Screen.AddAccount -> AddAccountScreen(store, ::pop)
             }
+        }
+        // Traka slanja iznad svih ekrana, iznad polja za odgovor i kartica.
+        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(bottom = 84.dp), contentAlignment = Alignment.BottomCenter) {
+            SendToast(store)
         }
         AnimatedVisibility(visible = splash, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(0)),
             exit = fadeOut(androidx.compose.animation.core.tween(300))) { SplashScreen() }

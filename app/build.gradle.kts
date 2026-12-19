@@ -14,8 +14,8 @@ android {
         targetSdk = 35
         // 0.0.x = testna verzija s lažnim računima i mailovima; svaki novi build +1 (0.0.2 … 0.0.99).
         // Prava aplikacija kreće od 0.1.
-        versionCode = 22
-        versionName = "0.0.15"
+        versionCode = 23
+        versionName = "0.0.16"
     }
 
     signingConfigs {

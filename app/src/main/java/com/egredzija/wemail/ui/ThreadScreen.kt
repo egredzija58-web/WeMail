@@ -43,6 +43,13 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -97,6 +104,9 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var draft by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    LaunchedEffect(Outbox.restoreDraft) {
+        Outbox.restoreDraft?.let { (cid, text) -> if (cid == convId) { draft = text; Outbox.restoreDraft = null } }
+    }
     val ctx = LocalContext.current
     // Natrag (tipka ili gesta s ruba) zatvara korak po korak: prilog, pitanje, cijeli mail, pa tek onda razgovor.
     androidx.activity.compose.BackHandler(enabled = menu || viewer != null || askFor != null || single != null) {
@@ -113,23 +123,33 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             HeaderBar(conv.subject, "${conv.messages.size} ${if (conv.messages.size == 1) "poruka" else "poruka"} · ${acc?.name ?: ""}",
                 start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = back) },
                 end = { IconBtn(Icons.Outlined.Menu, "Izbornik razgovora") { menu = true } })
+            // Poruke = stranica 0, Cijeli mailovi = stranica 1; povlačenje lijevo-desno mijenja prikaz.
+            val pager = rememberPagerState(initialPage = if (chat) 0 else 1) { 2 }
+            val pagerScope = rememberCoroutineScope()
+            LaunchedEffect(pager.targetPage) { chat = pager.targetPage == 0 }
             Box(Modifier.fillMaxWidth().background(wm.bg).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
-                Segmented(listOf("chat" to "Poruke", "full" to "Cijeli mailovi"), if (chat) "chat" else "full") { chat = it == "chat" }
+                Segmented(listOf("chat" to "Poruke", "full" to "Cijeli mailovi"), if (chat) "chat" else "full") { v ->
+                    pagerScope.launch { pager.animateScrollToPage(if (v == "chat") 0 else 1) }
+                }
             }
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1, key = { it }) { page ->
+            val isChat = page == 0
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().background(if (chat) (if (wm.dark) wm.view else mix(wm.view, wm.fg, 0.03f)) else wm.bg),
+                Modifier.fillMaxSize().background(if (isChat) (if (wm.dark) wm.view else mix(wm.view, wm.fg, 0.03f)) else wm.bg),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (chat) item {
-                    Text("Dodirni ime za odgovor samo toj osobi", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                if (isChat) item {
+                    Text("Dodirni ime za odgovor samo toj osobi · povuci lijevo za cijele mailove", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
                 itemsIndexed(conv.messages, key = { _, m -> m.id }) { i, m ->
-                    if (chat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { openSingle(i) }, onAtt = { a -> viewer = i to a })
-                    else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { openSingle(i) }, onAtt = { a -> viewer = i to a },
+                    val retry = { Outbox.retry(store, ctx, conv.id, m.id) }
+                    if (isChat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> viewer = i to a })
+                    else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> viewer = i to a },
                         onQuote = quotedIndex(conv, i)?.let { t -> { openSingle(t) } })
                 }
+            }
             }
             Row(Modifier.fillMaxWidth().background(wm.header).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(mix(wm.header, wm.fg, 0.08f)).padding(horizontal = 14.dp),
@@ -140,7 +160,14 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(44.dp).clip(CircleShape).background(if (draft.isBlank()) mix(wm.header, wm.fg, 0.12f) else wm.accentFill)
-                    .clickable(enabled = draft.isNotBlank(), onClickLabel = "Pošalji odgovor svima") { store.reply(conv.id, draft.trim()); draft = "" },
+                    .clickable(enabled = draft.isNotBlank(), onClickLabel = "Pošalji odgovor svima") {
+                        val text = draft.trim()
+                        store.reply(conv.id, text)?.let { mid ->
+                            Outbox.send(store, ctx, Outbox.Item(conv.id, mid, conv.accountId, acc?.name ?: "",
+                                conv.participants.filter { it.email != acc?.email }.joinToString(", ") { it.name }, conv.subject, text, newConv = false))
+                        }
+                        draft = ""
+                    },
                     contentAlignment = Alignment.Center) {
                     Icon(Icons.AutoMirrored.Outlined.Send, "Pošalji", tint = if (draft.isBlank()) wm.dim else Color.White, modifier = Modifier.size(20.dp))
                 }
@@ -306,9 +333,13 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
         Column(Modifier.widthIn(max = 290.dp), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
             if (!m.mine) Text(m.from.name, color = wm.text(Color(m.from.color), threadBg), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onName).padding(horizontal = 6.dp, vertical = 6.dp))
-            Column(Modifier.clip(RoundedCornerShape(18.dp, 18.dp, if (m.mine) 6.dp else 18.dp, if (m.mine) 18.dp else 6.dp)).background(bubble)
-                .clickable(onClickLabel = "Otvori cijeli mail", onClick = onOpen)) {
-                Text(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 21.sp,
+            val shape = RoundedCornerShape(18.dp, 18.dp, if (m.mine) 6.dp else 18.dp, if (m.mine) 18.dp else 6.dp)
+            val failed = m.mine && m.status == "failed"
+            Column(Modifier.graphicsLayer { alpha = if (m.mine && m.status == "sending") 0.7f else 1f }.clip(shape)
+                .background(if (failed) mix(threadBg, wm.error, 0.18f) else bubble)
+                .then(if (failed) Modifier.border(1.5.dp, wm.error, shape) else Modifier)
+                .clickable(onClickLabel = if (failed) "Pošalji ponovno" else "Otvori cijeli mail", onClick = onOpen)) {
+                LinkText(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 21.sp,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 6.dp))
                 Box(Modifier.padding(horizontal = 6.dp)) { MediaGrid(m, 2, onAtt) }
                 m.attachments.withIndex().filter { !isMedia(it.value) }.forEach { (i, a) ->
@@ -317,6 +348,7 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
                 Text(timeLabel(m.time), color = wm.dim, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.End).padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 7.dp))
             }
+            if (m.mine) SendStatus(m, Modifier.padding(top = 4.dp, end = 4.dp))
         }
     }
 }
@@ -339,7 +371,8 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
         }
         Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(m.body, color = wm.fg, fontSize = 14.sp, lineHeight = 21.sp)
+            LinkText(m.body, color = wm.fg, fontSize = 14.sp, lineHeight = 21.sp)
+            if (m.mine && m.status != "sent") SendStatus(m)
             if (m.quote.isNotBlank()) Quote(m, onQuote)
         }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -393,7 +426,7 @@ private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> U
                     Text("→ " + m.to.joinToString(", ") + " · " + clockLabel(m.time), color = wm.dim, fontSize = 12.sp)
                 }
             }
-            Text(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp)
+            LinkText(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp)
             if (m.signature.isNotBlank()) Text(m.signature, color = wm.dim, fontSize = 14.sp, lineHeight = 21.sp)
             if (m.quote.isNotBlank()) Quote(m, onQuote)
             MediaGrid(m, 2, onAtt)
@@ -520,5 +553,30 @@ private fun ViewerBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = if (enabled) Color.White else Color(0x59FFFFFF))
+    }
+}
+
+/** Stanje mog maila: Šalje se… / ✓ Poslano / Nije poslano. */
+@Composable
+private fun SendStatus(m: Message, modifier: Modifier = Modifier) {
+    val wm = LocalWm.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        when (m.status) {
+            "sending" -> {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(11.dp), color = wm.accentText, strokeWidth = 1.8.dp)
+                Spacer(Modifier.width(5.dp))
+                Text("Šalje se…", color = wm.dim, fontSize = 12.sp)
+            }
+            "failed" -> {
+                Icon(Icons.Filled.PriorityHigh, null, tint = wm.error, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Nije poslano · dodirni za ponovno", color = wm.error, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            else -> {
+                Icon(Icons.Filled.Check, null, tint = wm.success, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Poslano", color = wm.success, fontSize = 12.sp)
+            }
+        }
     }
 }
