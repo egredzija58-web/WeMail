@@ -134,7 +134,9 @@ data class Settings(
     /** Prvi prikaz otvorenog razgovora: default (kao dosad, Poruke) | chat | full. Gumb u razgovoru i dalje mijenja prikaz. */
     val threadView: String = "default",
     /** Jezik aplikacije: hr (zadano) | en. */
-    val lang: String = "hr"
+    val lang: String = "hr",
+    /** Pri pokretanju provjeri ima li nova verzija na GitHubu. */
+    val autoUpdate: Boolean = true
 )
 
 const val MAX_ACCOUNTS = 3

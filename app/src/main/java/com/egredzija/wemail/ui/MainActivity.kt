@@ -128,6 +128,11 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
                 Screen.AddAccount -> AddAccountScreen(store, ::pop)
             }
         }
+        LaunchedEffect(Unit) { if (store.value.settings.autoUpdate) Updater.check(onLaunch = true) }
+        // Nova verzija na GitHubu.
+        if (Updater.showBanner && Updater.available != null && !splash) {
+            Box(Modifier.fillMaxSize().systemBarsPadding().padding(bottom = 146.dp), contentAlignment = Alignment.BottomCenter) { UpdateBanner() }
+        }
         // Traka slanja iznad svih ekrana, iznad polja za odgovor i kartica.
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(bottom = 84.dp), contentAlignment = Alignment.BottomCenter) {
             SendToast(store)

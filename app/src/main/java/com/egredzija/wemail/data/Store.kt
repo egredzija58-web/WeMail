@@ -266,7 +266,7 @@ class Store(context: Context) {
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
-        .put("threadView", s.threadView).put("lang", s.lang)
+        .put("threadView", s.threadView).put("lang", s.lang).put("autoUpdate", s.autoUpdate)
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
@@ -279,6 +279,7 @@ class Store(context: Context) {
         o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi"),
         threadView = o.optString("threadView", "default"),
         lang = o.optString("lang", "hr"),
+        autoUpdate = o.optBoolean("autoUpdate", true),
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

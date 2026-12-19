@@ -14,8 +14,8 @@ android {
         targetSdk = 35
         // 0.0.x je bila testna verzija s lažnim mailovima. Prava aplikacija (Gmail) kreće od 0.1.0;
         // svaki novi build +1 u zadnjem broju (0.1.1, 0.1.2 …).
-        versionCode = 26
-        versionName = "0.1.2"
+        versionCode = 27
+        versionName = "0.1.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -232,6 +232,28 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             if (state.settings.blocked.isNotEmpty()) Text(t("Odblokiranjem se njegovi razgovori vraćaju iz Neželjene pošte u Pristiglu."),
                 color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
 
+            // ---- Ažuriranje ----
+            GroupTitle(t("Ažuriranje"))
+            BoxedList {
+                val u = Updater
+                ActionRow(t("Provjeri ažuriranje"), when {
+                    u.checking -> t("Provjeravam…")
+                    u.available != null -> t("Dostupna je verzija {0} (sad imaš {1})", u.available!!.version, com.egredzija.wemail.BuildConfig.VERSION_NAME)
+                    u.upToDate -> t("Imaš najnoviju verziju ({0})", com.egredzija.wemail.BuildConfig.VERSION_NAME)
+                    else -> t("Sad imaš verziju {0}", com.egredzija.wemail.BuildConfig.VERSION_NAME)
+                }) { u.check() }
+                if (u.available != null) Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val p = u.progress
+                    if (p != null) {
+                        androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth(), color = wm.accentText, trackColor = mix(wm.card, wm.fg, 0.1f))
+                        Text(t("Preuzimanje… {0} %", (p * 100).toInt()), color = wm.dim, fontSize = 12.sp)
+                    } else PillButton(t("Preuzmi i instaliraj {0}", u.available!!.version), modifier = Modifier.fillMaxWidth()) { u.downloadAndInstall(ctx) }
+                }
+                u.error?.let { Text(it, color = wm.error, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) }
+                Divider()
+                SwitchRow(t("Provjeri pri pokretanju"), t("Javi kad je na GitHubu nova verzija"), s.autoUpdate) { v -> store.settings { it.copy(autoUpdate = v) } }
+            }
+
             Spacer(Modifier.height(20.dp))
             val danger = wm.errorBg
             val dangerBg = mix(wm.card, danger, if (wm.dark) 0.2f else 0.1f)

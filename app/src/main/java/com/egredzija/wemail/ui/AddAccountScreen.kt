@@ -126,8 +126,7 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
                         }
                     }
                     sign.error?.let { Text(it, color = wm.error, fontSize = 13.sp) }
-                    Text(t("Odabereš Google račun s telefona i Google te pita smije li WeMail čitati i slati mail. Lozinku upisuješ samo Googleu, nikad u WeMail. ") +
-                        t("Dok je aplikacija u testiranju, Google prikaže upozorenje „Google nije potvrdio ovu aplikaciju” → Nastavi."),
+                    Text(t("Odabereš Google račun s telefona i Google te pita smije li WeMail čitati i slati mail. Lozinku upisuješ samo Googleu, nikad u WeMail. Dok Google ne potvrdi aplikaciju, prikaže upozorenje „Google nije potvrdio ovu aplikaciju” → Napredno → Idi na WeMail."),
                         color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 else -> {
