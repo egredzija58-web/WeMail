@@ -33,7 +33,17 @@ jobs:
           if [ -z "$KS" ] || [ -z "$PW" ]; then
             echo "has=no" >> "$GITHUB_OUTPUT"
           else
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # Makni razmake, prijelome redaka i sve što nije base64 (česte greške pri lijepljenju).
+            printf '%s' "$KS" | tr -cd 'A-Za-z0-9+/=' > "$RUNNER_TEMP/ks.b64"
+            echo "Duljina base64: $(wc -c < "$RUNNER_TEMP/ks.b64") znakova (očekivano 5728)"
+            if ! base64 -d "$RUNNER_TEMP/ks.b64" > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
+              echo "::error::Tajna RELEASE_KEYSTORE_B64 nije ispravan base64 (vjerojatno nije zalijepljen cijeli redak)."
+              exit 1
+            fi
+            if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PW" -alias wemail > /dev/null 2>&1; then
+              echo "::error::Ključ je dekodiran, ali RELEASE_KEY_PASSWORD ne odgovara (ili je keystore nepotpun)."
+              exit 1
+            fi
             echo "has=yes" >> "$GITHUB_OUTPUT"
           fi
 
