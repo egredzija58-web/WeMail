@@ -30,6 +30,10 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +76,7 @@ private data class Hit(val conv: Conversation, val where: String, val snippet: S
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchWindow(
-    conversations: List<Conversation>, accounts: List<Account>, startAccount: String?,
+    store: com.egredzija.wemail.data.Store, conversations: List<Conversation>, accounts: List<Account>, startAccount: String?,
     onOpen: (Conversation) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier
 ) {
     val wm = LocalWm.current
@@ -82,6 +86,25 @@ fun SearchWindow(
     var unreadOnly by rememberSaveable { mutableStateOf(false) }
     var withAtt by rememberSaveable { mutableStateOf(false) }
     var period by rememberSaveable { mutableStateOf("any") }       // any | today | week | month
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    var scope by rememberSaveable { mutableStateOf("both") }        // phone | server | both
+    var serverIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var searching by remember { mutableStateOf(false) }
+    var serverError by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val cs = androidx.compose.runtime.rememberCoroutineScope()
+    fun runSearch() {
+        keyboard?.hide()
+        if (scope == "phone" || (query.isBlank() && !(unreadOnly || withAtt || period != "any"))) return
+        searching = true; serverError = false
+        cs.launch {
+            val days = when (period) { "today" -> 1; "week" -> 7; "month" -> 30; else -> 0 }
+            val ids = account?.let { listOf(it) } ?: accounts.map { it.id }
+            runCatching { com.egredzija.wemail.mail.MailSync.searchServer(ctx.applicationContext, store, ids, query.trim(), field, unreadOnly, withAtt, days) }
+                .onSuccess { serverIds = serverIds + it }.onFailure { serverError = true }
+            searching = false
+        }
+    }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -97,6 +120,7 @@ fun SearchWindow(
     val filtersOn = account != null || unreadOnly || withAtt || period != "any"
     val hits: List<Hit> = if (q.isEmpty() && !filtersOn) emptyList() else conversations.asSequence()
         .filter { it.folder != "trash" }
+        .filter { scope != "server" || it.id in serverIds }
         .filter { account == null || it.accountId == account }
         .filter { !unreadOnly || it.unread }
         .filter { !withAtt || it.messages.any { m -> m.attachments.isNotEmpty() } }
@@ -131,18 +155,37 @@ fun SearchWindow(
                 if (query.isEmpty()) Text(t("Traži mailove…"), color = wm.dim, fontSize = 16.sp)
                 BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = wm.fg, fontSize = 16.sp),
                     cursorBrush = SolidColor(wm.accentText), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                    keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus))
             }
             if (query.isNotEmpty()) IconBtn(Icons.Filled.Close, t("Obriši upit")) { query = "" }
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClose).padding(horizontal = 10.dp, vertical = 10.dp)) {
-                Text(t("Zatvori"), color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            // Gumb za traženje je uvijek vidljiv.
+            Box(Modifier.padding(horizontal = 4.dp).size(40.dp).clip(CircleShape).background(wm.accentFill).clickable(onClickLabel = t("Traži")) { runSearch() },
+                contentAlignment = Alignment.Center) {
+                if (searching) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                else Icon(Icons.Outlined.Search, t("Traži"), tint = Color.White, modifier = Modifier.size(20.dp))
             }
+            IconBtn(Icons.Filled.Close, t("Zatvori"), onClick = onClose)
         }
         Divider()
 
-        // Filtri
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Opcije (zadano sklopljene)
+        Row(Modifier.fillMaxWidth().clickable { optionsOpen = !optionsOpen }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(t("Opcije"), color = wm.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            val summary = listOfNotNull(
+                when (scope) { "phone" -> t("Na telefonu"); "server" -> t("Na poslužitelju"); else -> t("Telefon i poslužitelj") },
+                accounts.find { it.id == account }?.name,
+                if (unreadOnly) t("Nepročitani") else null, if (withAtt) t("S prilozima") else null,
+                when (period) { "today" -> t("Danas"); "week" -> t("7 dana"); "month" -> t("30 dana"); else -> null }
+            ).joinToString(" · ")
+            Text(summary, color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(if (optionsOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = wm.dim)
+        }
+        if (optionsOpen) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t("Gdje tražiti"), color = wm.dim, fontSize = 12.sp)
+            Segmented(listOf("phone" to t("Telefon"), "server" to t("Poslužitelj"), "both" to t("Oboje")), scope) { scope = it }
+            Text(t("Što tražiti"), color = wm.dim, fontSize = 12.sp)
             Segmented(listOf("all" to t("Sve"), "from" to t("Pošiljatelj"), "subject" to t("Tema"), "body" to t("Tekst")), field) { field = it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(t("Svi računi"), account == null) { account = null }
@@ -158,6 +201,7 @@ fun SearchWindow(
         }
         Divider()
 
+        if (serverError) Text(t("Pretraga na poslužitelju nije uspjela."), color = wm.error, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
         // Rezultati
         if (q.isEmpty() && !filtersOn) {
             Text(t("Upiši ime, temu ili riječ iz maila. Velika i mala slova te kvačice (č, ć, š, ž, đ) nisu bitni."),
@@ -187,6 +231,7 @@ fun SearchWindow(
                             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (acc != null) MiniTag(acc.name, Color(acc.color))
                                 if (h.where.isNotEmpty()) MiniTag(t("Pronađeno: {0}", h.where), wm.dim)
+                                if (c.id in serverIds) MiniTag(t("Poslužitelj"), wm.accentText)
                             }
                         }
                     }

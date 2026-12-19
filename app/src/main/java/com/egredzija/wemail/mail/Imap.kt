@@ -161,8 +161,24 @@ object ImapMail {
                     if (n == 0) return@flatMap emptyList()
                     val msgs = f.getMessages(maxOf(1, n - max + 1), n)
                     f.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(FetchProfile.Item.FLAGS); add(UIDFolder.FetchProfileItem.UID); add("References"); add("In-Reply-To") })
-                    msgs.map { it as MimeMessage }.mapNotNull { m ->
-                        runCatching {
+                    msgs.map { it as MimeMessage }.mapNotNull { m -> toRaw(f, name, m, role, acc, oldMsgs) }
+                } finally { runCatching { f.close(false) } }
+            }
+        }
+        val convs = group(acc, raws)
+        val blocked = store.value.settings.blocked.map { it.email.lowercase() }.toSet()
+        val cleaned = convs.map { c ->
+            if (c.folder == "inbox" && (c.starter?.email?.lowercase() ?: "") in blocked) {
+                runCatching { move(store, c, "spam") }; c.copy(folder = "spam", unread = false)
+            } else c
+        }
+        val known = oldMsgs.keys
+        store.applySync(acc.id, cleaned)
+        return if (firstSync) emptyList()
+        else cleaned.filter { it.folder == "inbox" && it.unread }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
+    }
+
+    private fun toRaw(f: IMAPFolder, name: String, m: MimeMessage, role: String, acc: Account, oldMsgs: Map<String, Message>): Raw? = runCatching {
                             val id = "$name$SEP${f.getUID(m)}"
                             val from = (m.from?.firstOrNull() as? InternetAddress)
                             val fromEmail = from?.address.orEmpty()
@@ -182,11 +198,10 @@ object ImapMail {
                             }
                             Raw(msg, rootOf(m), role, m.isSet(Flags.Flag.SEEN), m.subject.orEmpty())
                         }.getOrNull()
-                    }
-                } finally { runCatching { f.close(false) } }
-            }
-        }
-        val convs = raws.groupBy { it.root }.map { (root, list) ->
+
+    private fun group(acc: Account, raws: List<Raw>): List<Conversation> {
+        val me = acc.email.lowercase()
+        return raws.groupBy { it.root }.map { (root, list) ->
             val msgs = list.map { it.msg }.distinctBy { it.rfcId.ifEmpty { it.id } }.sortedBy { it.time }
             val roles = list.map { it.role }.toSet()
             val folder = when { "inbox" in roles -> "inbox"; "spam" in roles -> "spam"; msgs.all { it.mine } -> "sent"; else -> "archive" }
@@ -199,16 +214,36 @@ object ImapMail {
                 hist = list.joinToString(",") { it.msg.id + (if (it.seen) "s" else "u") }.hashCode().toString()
             )
         }.sortedByDescending { it.last.time }
-        val blocked = store.value.settings.blocked.map { it.email.lowercase() }.toSet()
-        val cleaned = convs.map { c ->
-            if (c.folder == "inbox" && (c.starter?.email?.lowercase() ?: "") in blocked) {
-                runCatching { move(store, c, "spam") }; c.copy(folder = "spam", unread = false)
-            } else c
+    }
+
+    /** Pretraga na poslužitelju (Pristigla, Poslano, Arhiva): do 30 pogodaka po mapi. */
+    fun search(store: Store, acc: Account, query: String, field: String, unread: Boolean, days: Int): List<Conversation> {
+        val oldMsgs = store.value.conversations.filter { it.accountId == acc.id }.flatMap { it.messages }.associateBy { it.id }
+        val raws = withStore(store, acc) { s ->
+            val r = roles(s)
+            val terms = mutableListOf<javax.mail.search.SearchTerm>()
+            if (query.isNotBlank()) terms += when (field) {
+                "from" -> javax.mail.search.FromStringTerm(query)
+                "subject" -> javax.mail.search.SubjectTerm(query)
+                "body" -> javax.mail.search.BodyTerm(query)
+                else -> javax.mail.search.OrTerm(arrayOf(javax.mail.search.FromStringTerm(query), javax.mail.search.SubjectTerm(query), javax.mail.search.BodyTerm(query)))
+            }
+            if (unread) terms += javax.mail.search.FlagTerm(Flags(Flags.Flag.SEEN), false)
+            if (days > 0) terms += javax.mail.search.ReceivedDateTerm(javax.mail.search.ComparisonTerm.GE, Date(System.currentTimeMillis() - days * 86_400_000L))
+            if (terms.isEmpty()) return@withStore emptyList<Raw>()
+            val term = if (terms.size == 1) terms[0] else javax.mail.search.AndTerm(terms.toTypedArray())
+            listOfNotNull("inbox" to "INBOX", r["sent"]?.let { "sent" to it }, r["archive"]?.let { "archive" to it }).flatMap { (role, name) ->
+                val f = s.getFolder(name) as IMAPFolder
+                if (!f.exists()) return@flatMap emptyList()
+                f.open(Folder.READ_ONLY)
+                try {
+                    val found = f.search(term).takeLast(30).toTypedArray()
+                    f.fetch(found, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(FetchProfile.Item.FLAGS); add(UIDFolder.FetchProfileItem.UID) })
+                    found.map { it as MimeMessage }.mapNotNull { m -> toRaw(f, name, m, role, acc, oldMsgs) }
+                } finally { runCatching { f.close(false) } }
+            }
         }
-        val known = oldMsgs.keys
-        store.applySync(acc.id, cleaned)
-        return if (firstSync) emptyList()
-        else cleaned.filter { it.folder == "inbox" && it.unread }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
+        return group(acc, raws)
     }
 
     private fun splitId(id: String) = id.substringBeforeLast(SEP) to id.substringAfterLast(SEP).toLongOrNull()

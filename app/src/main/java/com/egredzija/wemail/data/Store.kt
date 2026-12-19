@@ -121,6 +121,12 @@ class Store(context: Context) {
         ) }
     }
 
+    /** Rezultati pretrage na poslužitelju: dodaj razgovore koji još nisu u popisu (ostaju do sljedeće sinkronizacije). */
+    fun addSearchResults(list: List<Conversation>) = update { s ->
+        val have = s.conversations.map { it.accountId + "|" + it.remote }.toSet()
+        s.copy(conversations = s.conversations + list.filter { (it.accountId + "|" + it.remote) !in have }.distinctBy { it.accountId + "|" + it.remote })
+    }
+
     fun restoreConv(c: Conversation) {
         update { s -> s.copy(conversations = listOf(c) + s.conversations.filter { it.id != c.id }) }
         remote?.untrash(c)

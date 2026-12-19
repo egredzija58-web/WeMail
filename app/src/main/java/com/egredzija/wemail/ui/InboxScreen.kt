@@ -144,6 +144,22 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     var drawer by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
+    // Zelena traka napretka sinkronizacije na gornjem odjeljku.
+    val syncFill = remember { androidx.compose.animation.core.Animatable(0f) }
+    val syncFlash = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(sync.running, sync.done.size) {
+        if (sync.running) {
+            val target = ((sync.done.size + 0.6f) / sync.total.coerceAtLeast(1)).coerceAtMost(0.95f)
+            syncFill.animateTo(maxOf(target, syncFill.value), androidx.compose.animation.core.tween(700))
+        } else if (syncFill.value > 0f) {
+            syncFill.animateTo(1f, androidx.compose.animation.core.tween(250))
+            repeat(2) {
+                syncFlash.animateTo(1f, androidx.compose.animation.core.tween(160))
+                syncFlash.animateTo(0f, androidx.compose.animation.core.tween(220))
+            }
+            syncFill.snapTo(0f)
+        }
+    }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var swipeOpen by remember { mutableStateOf<String?>(null) }
     var undo by remember { mutableStateOf<Undo?>(null) }
@@ -350,12 +366,19 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                         color = wm.dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp)
                                     )
                                 }
+                                val topKey = sections.firstOrNull()?.first
                                 sections.forEach { (key, list) ->
                                     stickyHeader(key = "head_$key") {
                                         val isNew = key == "new"
+                                        val fillTint = Color(0xFF2EC27E)
                                         val tint = if (isNew) Color(0xFF2EC27E) else Color(0xFFE95420)
                                         val segBg = mix(wm.view, tint, if (wm.dark) 0.13f else 0.09f)
                                         Box(Modifier.fillMaxWidth().background(segBg).drawWithContent {
+                                            // Napredak sinkronizacije: zelena ispuna slijeva, na kraju dva bljeska.
+                                            if (key == topKey && (syncFill.value > 0f || syncFlash.value > 0f)) {
+                                                drawRect(fillTint.copy(alpha = (if (wm.dark) 0.30f else 0.22f) + 0.35f * syncFlash.value),
+                                                    size = androidx.compose.ui.geometry.Size(size.width * syncFill.value, size.height))
+                                            }
                                             drawContent()
                                             val h = 1.dp.toPx()
                                             drawRect(wm.border, topLeft = Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
@@ -461,7 +484,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         }
         if (searchOpen && accounts.isNotEmpty()) {
             Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { searchOpen = false })
-            SearchWindow(state.conversations, accounts, tab,
+            SearchWindow(store, state.conversations, accounts, tab,
                 onOpen = { c -> searchOpen = false; store.markRead(c.id); push(Screen.Thread(c.id)) },
                 onClose = { searchOpen = false },
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 50.dp))

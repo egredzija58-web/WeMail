@@ -68,6 +68,13 @@ class GmailApi(private val token: String) {
         return (0 until arr.length()).map { arr.getJSONObject(it).let { t -> t.getString("id") to t.optString("historyId") } }
     }
 
+    /** Razgovori koji odgovaraju Gmail upitu (ista sintaksa kao u Gmailu). */
+    fun search(q: String, max: Int): List<String> {
+        val o = JSONObject(call("GET", "/threads?maxResults=$max&q=" + java.net.URLEncoder.encode(q, "UTF-8")))
+        val arr = o.optJSONArray("threads") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it).getString("id") }
+    }
+
     fun thread(id: String): JSONObject = JSONObject(call("GET", "/threads/$id?format=full"))
 
     fun modify(threadId: String, add: List<String>, remove: List<String>) {
@@ -328,6 +335,37 @@ object MailSync {
             cv.copy(remote = threadId, messages = cv.messages.map { if (it.id == msgId) it.copy(id = newId, status = "sent", to = to + cc) else it })
         }
         newId
+    }
+
+    /**
+     * Pretraga na poslužitelju za odabrane račune. Pronađeni razgovori se dodaju u lokalni popis
+     * (do sljedeće sinkronizacije) i vraćaju se njihovi id-jevi.
+     */
+    suspend fun searchServer(ctx: Context, store: Store, accountIds: List<String>, query: String, field: String,
+                             unread: Boolean, withAtt: Boolean, days: Int): List<String> = withContext(Dispatchers.IO) {
+        val found = kotlinx.coroutines.coroutineScope {
+            accountIds.map { id ->
+                async {
+                    val acc = store.value.accounts.find { it.id == id } ?: return@async emptyList()
+                    runCatching {
+                        if (acc.isImap) ImapMail.search(store, acc, query, field, unread, days)
+                        else {
+                            val api = GmailApi(token(ctx, store, acc))
+                            val q = buildString {
+                                val v = query.trim().replace("\"", "")
+                                if (v.isNotEmpty()) append(when (field) { "from" -> "from:($v)"; "subject" -> "subject:($v)"; else -> v })
+                                if (unread) append(" is:unread"); if (withAtt) append(" has:attachment"); if (days > 0) append(" newer_than:${days}d")
+                            }.trim()
+                            if (q.isEmpty()) emptyList()
+                            else api.search(q, 25).mapNotNull { tid -> runCatching { GmailParse.conversation(acc, api.thread(tid)) }.getOrNull() }
+                        }
+                    }.getOrElse { emptyList() }
+                }
+            }.awaitAll().flatten()
+        }
+        store.addSearchResults(found)
+        val byRemote = store.value.conversations.associateBy { it.accountId + "|" + it.remote }
+        found.mapNotNull { byRemote[it.accountId + "|" + it.remote]?.id }
     }
 
     /** Preuzme privitak u predmemoriju (jednom) i vrati datoteku. Blokirajuće, ne na glavnoj niti. */

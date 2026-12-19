@@ -125,13 +125,15 @@ class SyncController(private val store: Store, private val ctx: android.content.
     var popup by mutableStateOf(false); private set
     var popupDone by mutableStateOf(false); private set
     var syncedLabel by mutableStateOf<String?>(null); private set
+    /** Broj računa u tekućoj sinkronizaciji (za zelenu traku napretka). */
+    var total by mutableStateOf(0); private set
 
     /** [accountId] null = svi računi. */
     fun start(accountId: String?, m: SyncMode) {
         if (running) return
         val ids = store.value.accounts.map { it.id }.filter { accountId == null || it == accountId }
         if (ids.isEmpty()) return
-        running = true; mode = m; scopeId = accountId; done.clear(); syncedLabel = null
+        running = true; mode = m; scopeId = accountId; done.clear(); syncedLabel = null; total = ids.size
         popup = m == SyncMode.BUTTON; popupDone = false
         job = scope.launch {
             val errors = mutableListOf<String>()
