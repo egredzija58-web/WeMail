@@ -914,17 +914,31 @@ object InboxListMemory {
     val folder = mutableStateOf<Pair<String, String>?>(null)
 }
 
-/** Glatki i brz skok na stavku: jedan neprekinuti pomak (procjena po prosječnoj visini), pa kratka korekcija. */
+/**
+ * Skok na stavku: lista ide brzo, a pred samim ciljem uspori (svaki kadar prijeđe dio preostalog puta).
+ * Cilj staje točno na vrh (zelena traka Nepročitani ili narančasta Pročitani).
+ */
 suspend fun androidx.compose.foundation.lazy.LazyListState.glideTo(index: Int) {
-    val spec = androidx.compose.animation.core.tween<Float>(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-    val info = layoutInfo
-    info.visibleItemsInfo.find { it.index == index }?.let { animateScrollBy(it.offset.toFloat(), spec); return }
-    val items = info.visibleItemsInfo
-    if (items.isEmpty()) { scrollToItem(index); return }
-    val avg = items.sumOf { it.size }.toFloat() / items.size + info.mainAxisItemSpacing
-    val dist = (index - firstVisibleItemIndex) * avg - firstVisibleItemScrollOffset
-    animateScrollBy(dist, spec)
-    // Procjena nije točna kad su stavke različitih visina: dotjeraj kratkim pomakom.
-    layoutInfo.visibleItemsInfo.find { it.index == index }?.let { if (it.offset != 0) animateScrollBy(it.offset.toFloat(), androidx.compose.animation.core.tween(160)) }
-        ?: scrollToItem(index)
+    scroll {
+        var guard = 0
+        while (guard++ < 600) {
+            val info = layoutInfo
+            val vis = info.visibleItemsInfo
+            if (vis.isEmpty()) break
+            val avg = vis.sumOf { it.size }.toFloat() / vis.size + info.mainAxisItemSpacing
+            val first = firstVisibleItemIndex
+            // Pozitivno = sadržaj ide gore (lista prema dolje).
+            val rem = when {
+                first == index -> -firstVisibleItemScrollOffset.toFloat()
+                index < first -> -((first - index) * avg + firstVisibleItemScrollOffset)
+                else -> vis.firstOrNull { it.index == index }?.offset?.toFloat() ?: ((index - first) * avg - firstVisibleItemScrollOffset)
+            }
+            if (kotlin.math.abs(rem) < 1f) break
+            val viewport = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+            val mag = (kotlin.math.abs(rem) * 0.2f).coerceIn(minOf(kotlin.math.abs(rem), 3f), viewport * 0.8f)
+            androidx.compose.runtime.withFrameNanos { }
+            val used = scrollBy(if (rem > 0) mag else -mag)
+            if (used == 0f) break // rub liste
+        }
+    }
 }
