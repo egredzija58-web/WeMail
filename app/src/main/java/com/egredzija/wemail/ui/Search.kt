@@ -86,6 +86,7 @@ fun SearchWindow(
     var unreadOnly by rememberSaveable { mutableStateOf(false) }
     var withAtt by rememberSaveable { mutableStateOf(false) }
     var period by rememberSaveable { mutableStateOf("any") }       // any | today | week | month
+    val keyboard = LocalSoftwareKeyboardController.current
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
     var scope by rememberSaveable { mutableStateOf("both") }        // phone | server | both
     var serverIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -106,7 +107,6 @@ fun SearchWindow(
         }
     }
     val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     val q = fold(query.trim())
