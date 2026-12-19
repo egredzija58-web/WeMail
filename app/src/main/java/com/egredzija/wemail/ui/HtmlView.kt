@@ -25,6 +25,7 @@ fun HtmlView(html: String, inline: List<Attachment>, loadInline: (Attachment) ->
                 setBackgroundColor(AColor.WHITE)
                 settings.javaScriptEnabled = false
                 settings.loadWithOverviewMode = true
+                setInitialScale(0)
                 settings.useWideViewPort = true
                 settings.builtInZoomControls = true
                 settings.displayZoomControls = false
@@ -52,8 +53,10 @@ fun HtmlView(html: String, inline: List<Attachment>, loadInline: (Attachment) ->
         update = { wv ->
             if (wv.tag != html) {
                 wv.tag = html
-                val doc = if (html.contains("<meta name=\"viewport\"", true)) html
-                    else "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" + html
+                // Bez initial-scale: preglednik sam smanji široke mailove (tablice od 600+ px) na širinu zaslona,
+                // kao u web verziji; slike ne smiju biti šire od zaslona.
+                val head = "<meta name=\"viewport\" content=\"width=device-width\"><style>img{max-width:100%!important;height:auto}body{margin:8px;word-wrap:break-word}</style>"
+                val doc = head + html.replace(Regex("<meta[^>]+name=[\"']?viewport[^>]*>", RegexOption.IGNORE_CASE), "")
                 wv.loadDataWithBaseURL("https://wemail.invalid/", doc, "text/html", "utf-8", null)
             }
         }
