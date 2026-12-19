@@ -145,7 +145,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     if (tab != null && accounts.none { it.id == tab }) tab = null
     var folder by remember { mutableStateOf<Pair<String, String>?>(null) }
     var drawer by remember { mutableStateOf(false) }
-    var searchOpen by remember { mutableStateOf(false) }
+    var searchOpen by SearchState::open
     var sortOpen by remember { mutableStateOf(false) }
     // Zelena traka napretka sinkronizacije na gornjem odjeljku.
     val syncFill = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -171,7 +171,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     LaunchedEffect(undo) { if (undo != null) { delay(4000); undo = null } }
     androidx.activity.compose.BackHandler(enabled = searchOpen || drawer || menuFor != null || swipeOpen != null || folder != null) {
         when {
-            searchOpen -> searchOpen = false
+            searchOpen -> SearchState.close()
             menuFor != null -> menuFor = null
             drawer -> drawer = false
             swipeOpen != null -> swipeOpen = null
@@ -484,10 +484,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             Text(t("Nepročitani su uvijek iznad pročitanih, a prikvačeni na vrhu."), color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
         }
         if (searchOpen && accounts.isNotEmpty()) {
-            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { searchOpen = false })
+            Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { SearchState.close() })
             SearchWindow(store, state.conversations, accounts, tab,
-                onOpen = { c -> searchOpen = false; store.markRead(c.id); push(Screen.Thread(c.id)) },
-                onClose = { searchOpen = false },
+                onOpen = { c -> store.markRead(c.id); push(Screen.Thread(c.id)) },
+                onClose = { SearchState.close() },
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 50.dp))
         }
 

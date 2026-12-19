@@ -81,18 +81,21 @@ fun SearchWindow(
     onOpen: (Conversation) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier
 ) {
     val wm = LocalWm.current
-    var query by rememberSaveable { mutableStateOf("") }
-    var field by rememberSaveable { mutableStateOf("all") }        // all | from | subject | body
-    var account by rememberSaveable { mutableStateOf(startAccount) }
-    var unreadOnly by rememberSaveable { mutableStateOf(false) }
-    var withAtt by rememberSaveable { mutableStateOf(false) }
-    var period by rememberSaveable { mutableStateOf("any") }       // any | today | week | month
+    // Stanje pretrage živi izvan ekrana, pa ostaje i kad se otvori mail i vrati natrag.
+    val S = SearchState
+    if (S.account == SearchState.UNSET) S.account = startAccount
+    var query by S::query
+    var field by S::field
+    var account by S::account
+    var unreadOnly by S::unreadOnly
+    var withAtt by S::withAtt
+    var period by S::period
     val keyboard = LocalSoftwareKeyboardController.current
-    var optionsOpen by rememberSaveable { mutableStateOf(false) }
-    var scope by rememberSaveable { mutableStateOf("both") }        // phone | server | both
-    var serverIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var searching by remember { mutableStateOf(false) }
-    var serverError by remember { mutableStateOf(false) }
+    var optionsOpen by S::optionsOpen
+    var scope by S::scope
+    var serverIds by S::serverIds
+    var searching by S::searching
+    var serverError by S::serverError
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val cs = androidx.compose.runtime.rememberCoroutineScope()
     fun runSearch() {
@@ -217,7 +220,10 @@ fun SearchWindow(
                     val c = h.conv
                     val acc = accounts.find { it.id == c.accountId }
                     val sender = c.messages.lastOrNull { !it.mine }?.from ?: c.last.from
-                    Row(Modifier.fillMaxWidth().clickable { onOpen(c) }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                    // Već pregledani rezultat dobije svjetliji ton.
+                    val seen = c.id in S.viewed
+                    Row(Modifier.fillMaxWidth().background(if (seen) mix(wm.popover, wm.fg, 0.08f) else Color.Transparent)
+                        .clickable { S.viewed = S.viewed + c.id; onOpen(c) }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
                         Avatar(sender.name, Color(sender.color), 36.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
@@ -279,5 +285,28 @@ private fun MiniTag(text: String, color: Color) {
     val bg = wm.soft(color, wm.card)
     Box(Modifier.height(18.dp).clip(RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
         Text(text, color = wm.text(color, bg), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** Pretraga (upit, filtri, rezultati s poslužitelja, pregledani) – ostaje dok se prozor pretrage ne zatvori. */
+object SearchState {
+    const val UNSET = "\u0000"
+    var open by mutableStateOf(false)
+    var query by mutableStateOf("")
+    var field by mutableStateOf("all")
+    var account by mutableStateOf<String?>(UNSET)
+    var unreadOnly by mutableStateOf(false)
+    var withAtt by mutableStateOf(false)
+    var period by mutableStateOf("any")
+    var optionsOpen by mutableStateOf(false)
+    var scope by mutableStateOf("both")
+    var serverIds by mutableStateOf<Set<String>>(emptySet())
+    var searching by mutableStateOf(false)
+    var serverError by mutableStateOf(false)
+    var viewed by mutableStateOf<Set<String>>(emptySet())
+
+    /** Zatvaranje pretrage briše upit i oznake pregledanih. */
+    fun close() {
+        open = false; query = ""; account = UNSET; serverIds = emptySet(); viewed = emptySet(); serverError = false; optionsOpen = false
     }
 }
