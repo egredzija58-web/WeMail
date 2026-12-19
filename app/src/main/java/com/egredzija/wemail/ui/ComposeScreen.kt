@@ -52,12 +52,22 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     if (state.accounts.isEmpty()) { androidx.compose.runtime.LaunchedEffect(Unit) { back() }; return }
     var from by remember { mutableStateOf(args.accountId ?: state.accounts.first().id) }
     var pickFrom by remember { mutableStateOf(false) }
-    var to by remember { mutableStateOf(args.to) }
+    val chips = remember { androidx.compose.runtime.mutableStateListOf<String>().apply {
+        args.to.split(',', ';').map { cleanAddr(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.forEach { add(it) } } }
+    var toInput by remember { mutableStateOf("") }
+    // Poznati ljudi iz dosadašnjih mailova, za prijedloge i imena na čipovima.
+    val people = remember(state.conversations) {
+        state.conversations.asSequence().flatMap { it.messages.asSequence() }.map { it.from }
+            .filter { p -> isEmail(p.email) && state.accounts.none { it.email.equals(p.email, true) } }
+            .distinctBy { it.email.lowercase() }.toList()
+    }
+    val toList = chips.toList() + listOfNotNull(cleanAddr(toInput).takeIf { isEmail(it) })
+    val to = toList.joinToString(", ")
     var subject by remember { mutableStateOf(args.subject) }
     val editor = remember { EditorState() }
     val atts = remember { androidx.compose.runtime.mutableStateListOf<com.egredzija.wemail.data.Attachment>() }
     val acc = state.accounts.find { it.id == from } ?: state.accounts.first()
-    val canSend = to.isNotBlank()
+    val canSend = toList.isNotEmpty() && chips.all { isEmail(it) } && (toInput.isBlank() || isEmail(cleanAddr(toInput)))
     // Odabir privitaka (jedan ili više); dozvola čitanja ostaje dok se mail ne pošalje.
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { u ->
@@ -110,7 +120,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 }
             }
             Divider()
-            Field(t("Za"), to, { to = it })
+            RecipientField(t("Za"), chips, toInput, { toInput = it }, people)
             Divider()
             Field(t("Tema"), subject, { subject = it }, bold = true)
             Divider()

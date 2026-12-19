@@ -36,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performTextInput
 import org.junit.runner.RunWith
 import java.io.File
 
@@ -176,6 +177,50 @@ class SmokeTest {
             compose.onNodeWithText("Ne sada").performClick()
             compose.mainClock.advanceTimeBy(500)
             assertTrue(app.store.value.settings.batteryAsked)
+        }
+        reset()
+    }
+
+    /** Pronalaženje postavki za razne pružatelje i što njihovi IMAP poslužitelji nude za prijavu. Izvještaj ide u shots/racuni.txt. */
+    @Test fun t6_accountProviders() {
+        val list = listOf("ivan@gmail.com", "ivan@hotmail.com", "ivan@outlook.com", "ivan@live.com", "ivan@yahoo.com", "ivan@icloud.com",
+            "ivan@aol.com", "ivan@gmx.net", "ivan@web.de", "ivan@zoho.com", "ivan@fastmail.com", "ivan@yandex.com", "ivan@mail.ru",
+            "ivan@t-com.hr", "ivan@net.hr", "ivan@email.t-com.hr", "ivan@inet.hr", "ivan@vip.hr", "ivan@protonmail.com", "ivan@posteo.de",
+            "ivan@mailbox.org", "ivan@seznam.cz", "ivan@wp.pl", "ivan@libero.it", "ivan@orange.fr", "ivan@freenet.de", "ivan@t-online.de",
+            "ivan@comcast.net", "ivan@btinternet.com", "ivan@unizg.hr", "ivan@fer.hr", "ivan@github.com")
+        val sb = StringBuilder("adresa | vrsta | izvor | IMAP | SMTP | prijava (IMAP AUTH)\n")
+        kotlinx.coroutines.runBlocking {
+            for (e in list) {
+                val r = runCatching { kotlinx.coroutines.withTimeout(40_000) { com.egredzija.wemail.mail.AutoConfig.lookup(e) } }
+                    .getOrElse { com.egredzija.wemail.mail.AutoConfig.Result(com.egredzija.wemail.mail.AutoConfig.Kind.NONE, source = "timeout") }
+                val cap = if (r.kind == com.egredzija.wemail.mail.AutoConfig.Kind.OK && r.imapPort == 993) com.egredzija.wemail.mail.AutoConfig.capabilities(r.imapHost, r.imapPort)
+                    else if (r.kind == com.egredzija.wemail.mail.AutoConfig.Kind.MICROSOFT) com.egredzija.wemail.mail.AutoConfig.capabilities("outlook.office365.com", 993) else "-"
+                sb.append("$e | ${r.kind} | ${r.source} | ${r.imapHost}:${r.imapPort}${if (r.localUser) " (user=lokalni dio)" else ""} | ${r.smtpHost}:${r.smtpPort} | $cap\n")
+            }
+        }
+        File(shots, "racuni.txt").writeText(sb.toString())
+        assertTrue(sb.contains("ivan@gmail.com | GMAIL"))
+        assertTrue(sb.contains("ivan@hotmail.com | MICROSOFT"))
+    }
+
+    @Test fun t7_recipientChips() {
+        reset(); seed()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
+            waitText("Novi mail")
+            compose.onNodeWithText("Novi mail").performClick()
+            compose.mainClock.advanceTimeBy(800)
+            val field = compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0]
+            field.performTextInput("ana@example.com,")
+            compose.mainClock.advanceTimeBy(300)
+            waitText("Ana Kovač")
+            field.performTextInput("krivo@,")
+            compose.mainClock.advanceTimeBy(300)
+            waitText("krivo@")
+            field.performTextInput("iv")
+            compose.mainClock.advanceTimeBy(300)
+            waitText("ivo@example.com")
+            shot("17_primatelji")
         }
         reset()
     }

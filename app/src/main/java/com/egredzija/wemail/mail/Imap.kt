@@ -35,8 +35,14 @@ import javax.mail.search.MessageIDTerm
 object ImapMail {
     private const val SEP = '#'
 
+    private fun proto(acc: Account) = if (acc.imapPort == 143) "imap" else "imaps"
+
     private fun props(acc: Account) = Properties().apply {
-        put("mail.store.protocol", "imaps")
+        put("mail.store.protocol", proto(acc))
+        // Port 143: obična veza koja se odmah prebacuje na TLS (STARTTLS je obavezan).
+        put("mail.imap.host", acc.imapHost); put("mail.imap.port", acc.imapPort.toString())
+        put("mail.imap.starttls.enable", "true"); put("mail.imap.starttls.required", "true"); put("mail.imap.ssl.checkserveridentity", "true")
+        put("mail.imap.connectiontimeout", "20000"); put("mail.imap.timeout", "30000")
         put("mail.imaps.host", acc.imapHost); put("mail.imaps.port", acc.imapPort.toString())
         put("mail.imaps.ssl.enable", "true"); put("mail.imaps.ssl.checkserveridentity", "true")
         put("mail.imaps.connectiontimeout", "20000"); put("mail.imaps.timeout", "30000")
@@ -50,7 +56,7 @@ object ImapMail {
     private fun user(acc: Account) = acc.user.ifBlank { acc.email }
 
     private fun <T> withStore(store: Store?, acc: Account, block: (IMAPStore) -> T): T {
-        val s = session(acc).getStore("imaps") as IMAPStore
+        val s = session(acc).getStore(proto(acc)) as IMAPStore
         try {
             s.connect(acc.imapHost, acc.imapPort, user(acc), Crypto.decrypt(acc.secret))
         } catch (e: AuthenticationFailedException) {

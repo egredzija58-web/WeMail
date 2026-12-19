@@ -11,7 +11,7 @@ enum class Provider(private val hrLabel: String, private val hrNote: String, val
     GMAIL("Gmail", "Google prijava (s telefona ili u pregledniku)", true),
     OUTLOOK("Outlook / Hotmail", "IMAP · lozinka za aplikacije", true, "outlook.office365.com", "smtp-mail.outlook.com", 587),
     YAHOO("Yahoo", "IMAP · lozinka za aplikacije", true, "imap.mail.yahoo.com", "smtp.mail.yahoo.com", 465),
-    IMAP("Drugi (IMAP)", "Vlastiti IMAP i SMTP poslužitelj", true);
+    IMAP("Drugi (IMAP)", "Bilo koja adresa · postavke se pronađu same", true);
 
     val label: String get() = t(hrLabel)
     val note: String get() = t(hrNote)

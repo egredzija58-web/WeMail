@@ -203,15 +203,47 @@ private fun ImapForm(store: Store, p: Provider, sign: GoogleSignInState, onAdded
     var smtpPort by remember { mutableStateOf(p.smtpPort.toString()) }
     var testing by remember { mutableStateOf(false) }
     val custom = p == Provider.IMAP
+    // Automatsko traženje postavki prema adresi (samo za „Drugi”).
+    var auto by remember { mutableStateOf<com.egredzija.wemail.mail.AutoConfig.Result?>(null) }
+    var looking by remember { mutableStateOf(false) }
+    var manual by remember { mutableStateOf(false) }
+    val domain = email.substringAfter("@", "").lowercase()
+    if (custom) androidx.compose.runtime.LaunchedEffect(domain) {
+        auto = null; looking = false
+        if (!domain.contains(".") || domain.substringAfterLast(".").length < 2) return@LaunchedEffect
+        kotlinx.coroutines.delay(700)
+        looking = true
+        val res = com.egredzija.wemail.mail.AutoConfig.lookup(email)
+        looking = false; auto = res
+        if (res.kind == com.egredzija.wemail.mail.AutoConfig.Kind.OK) {
+            imapHost = res.imapHost; imapPort = res.imapPort.toString(); smtpHost = res.smtpHost; smtpPort = res.smtpPort.toString()
+            if (res.localUser && user.isBlank()) user = email.substringBefore("@")
+        } else if (res.kind == com.egredzija.wemail.mail.AutoConfig.Kind.NONE) manual = true
+    }
 
     Text(when (p) {
         Provider.YAHOO -> t("Yahoo traži lozinku za aplikacije: Yahoo račun → Sigurnost računa → Generiraj lozinku za aplikaciju. Običnu lozinku Yahoo ne prihvaća.")
-        Provider.OUTLOOK -> t("Outlook traži lozinku za aplikacije (Microsoft račun → Sigurnost → Lozinke za aplikacije, treba uključena prijava u dva koraka). Microsoft za neke račune više ne dopušta IMAP s lozinkom; ako prijava ne uspije, javi.")
-        else -> t("Upiši postavke koje ti je dao pružatelj e-pošte. SMTP port 465 = SSL, 587 = STARTTLS.")
+        Provider.OUTLOOK -> t("Microsoft je za Outlook.com i Hotmail isključio prijavu lozinkom preko IMAP-a. Takvi računi trebaju Microsoft prijavu (kao Google prijava za Gmail), koja se tek dodaje. Poslovni Exchange poslužitelji s uključenim IMAP-om mogu raditi i ovako.")
+        else -> t("Upiši adresu i lozinku, a WeMail sam pronađe postavke poslužitelja. Ako ih ne pronađe, upiši ih ručno.")
     }, color = wm.dim, fontSize = 12.sp)
     Field(t("Adresa e-pošte"), email, KeyboardType.Email) { email = it.trim() }
     Field(if (custom) t("Lozinka") else t("Lozinka za aplikacije"), pass, KeyboardType.Password, secret = true) { pass = it }
     if (custom) {
+        val a = auto
+        val (msg, col) = when {
+            looking -> t("Tražim postavke za {0}…", domain) to wm.dim
+            a == null -> null to wm.dim
+            a.kind == com.egredzija.wemail.mail.AutoConfig.Kind.OK -> t("Postavke pronađene ({0}): IMAP {1}:{2}, SMTP {3}:{4}", a.source, a.imapHost, a.imapPort, a.smtpHost, a.smtpPort) to wm.success
+            a.kind == com.egredzija.wemail.mail.AutoConfig.Kind.GMAIL -> t("Ovo je Google adresa. Vrati se i odaberi Gmail.") to wm.error
+            a.kind == com.egredzija.wemail.mail.AutoConfig.Kind.MICROSOFT -> t("Ovo je Microsoft adresa (Outlook/Hotmail ili Microsoft 365). Microsoft traži svoju prijavu, koja se tek dodaje.") to wm.error
+            a.kind == com.egredzija.wemail.mail.AutoConfig.Kind.POP_ONLY -> t("Ovaj pružatelj nudi samo POP3. WeMail zasad radi s IMAP-om.") to wm.error
+            else -> t("Postavke nisu pronađene, upiši ih ručno.") to wm.dim
+        }
+        if (msg != null) Text(msg, color = col, fontSize = 13.sp)
+        Text(if (manual) t("Sakrij postavke poslužitelja") else t("Postavke poslužitelja"), color = wm.accentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { manual = !manual }.padding(vertical = 6.dp))
+    }
+    if (custom && manual) {
         Field(t("Korisničko ime (ako nije adresa)"), user, KeyboardType.Text) { user = it.trim() }
         Field(t("IMAP poslužitelj"), imapHost, KeyboardType.Uri) { imapHost = it.trim() }
         Field(t("IMAP port"), imapPort, KeyboardType.Number) { imapPort = it.filter(Char::isDigit) }
@@ -241,7 +273,10 @@ private fun ImapForm(store: Store, p: Provider, sign: GoogleSignInState, onAdded
             } catch (e: com.egredzija.wemail.mail.NeedsAuth) {
                 sign.error = t("Prijava odbijena: provjeri adresu i lozinku.")
             } catch (e: Exception) {
-                sign.error = t("Spajanje nije uspjelo: {0}", e.message ?: e.javaClass.simpleName)
+                val m = e.message ?: e.javaClass.simpleName
+                sign.error = if (m.contains("No login methods", true) || m.contains("AUTHENTICATE", true))
+                    t("Poslužitelj ne prihvaća prijavu lozinkom. Za Outlook i Hotmail treba Microsoft prijava.")
+                else t("Spajanje nije uspjelo: {0}", m)
             }
             testing = false
         }
