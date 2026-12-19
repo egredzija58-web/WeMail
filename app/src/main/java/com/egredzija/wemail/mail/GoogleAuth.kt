@@ -1,5 +1,6 @@
 package com.egredzija.wemail.mail
 
+import com.egredzija.wemail.i18n.t
 import android.accounts.Account
 import android.accounts.AccountManager
 import android.app.Activity
@@ -63,19 +64,19 @@ fun rememberGoogleSignIn(state: GoogleSignInState, onToken: suspend (email: Stri
 
     fun finish(email: String, r: AuthorizationResult) {
         val token = r.accessToken
-        if (token == null) { state.busy = false; state.error = "Google nije vratio dozvolu."; return }
+        if (token == null) { state.busy = false; state.error = t("Google nije vratio dozvolu."); return }
         scope.launch {
-            try { onToken(email, token) } catch (e: Exception) { state.error = e.message ?: "Greška pri prijavi." }
+            try { onToken(email, token) } catch (e: Exception) { state.error = e.message ?: t("Greška pri prijavi.") }
             state.busy = false
         }
     }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         val email = pendingEmail
-        if (res.resultCode != Activity.RESULT_OK || email == null) { state.busy = false; state.error = "Prijava je otkazana."; return@rememberLauncherForActivityResult }
+        if (res.resultCode != Activity.RESULT_OK || email == null) { state.busy = false; state.error = t("Prijava je otkazana."); return@rememberLauncherForActivityResult }
         runCatching { Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(res.data) }
             .onSuccess { finish(email, it) }
-            .onFailure { state.busy = false; state.error = it.message ?: "Prijava nije uspjela." }
+            .onFailure { state.busy = false; state.error = it.message ?: t("Prijava nije uspjela.") }
     }
 
     fun authorize(email: String) {
@@ -86,7 +87,7 @@ fun rememberGoogleSignIn(state: GoogleSignInState, onToken: suspend (email: Stri
                 if (r.hasResolution() && pi != null) consent.launch(IntentSenderRequest.Builder(pi.intentSender).build())
                 else finish(email, r)
             }
-            .addOnFailureListener { state.busy = false; state.error = it.message ?: "Prijava nije uspjela." }
+            .addOnFailureListener { state.busy = false; state.error = it.message ?: t("Prijava nije uspjela.") }
     }
 
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->

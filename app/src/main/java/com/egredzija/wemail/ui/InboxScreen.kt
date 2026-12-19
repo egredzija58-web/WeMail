@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -108,17 +109,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-val FOLDERS: List<Triple<String, String, ImageVector>> = listOf(
-    Triple("inbox", "Pristigla pošta", Icons.Outlined.Inbox),
-    Triple("sent", "Poslano", Icons.Outlined.Send),
-    Triple("outbox", "Izlazna pošta", Icons.Outlined.Outbox),
-    Triple("archive", "Arhiva", Icons.Outlined.Archive),
-    Triple("spam", "Neželjena pošta", Icons.Outlined.Report)
+val FOLDERS: List<Triple<String, String, ImageVector>> get() = listOf(
+    Triple("inbox", t("Pristigla pošta"), Icons.Outlined.Inbox),
+    Triple("sent", t("Poslano"), Icons.Outlined.Send),
+    Triple("outbox", t("Izlazna pošta"), Icons.Outlined.Outbox),
+    Triple("archive", t("Arhiva"), Icons.Outlined.Archive),
+    Triple("spam", t("Neželjena pošta"), Icons.Outlined.Report)
 )
 
-val SHADES: List<Pair<Long?, String>> = listOf(
-    null to "Bez sjenčanja", 0xFFC88800 to "Žuta", 0xFFE95420 to "Narančasta", 0xFFE62D42 to "Crvena",
-    0xFF3A944A to "Zelena", 0xFF2190A4 to "Tirkizna", 0xFF3584E4 to "Plava", 0xFF9141AC to "Ljubičasta"
+val SHADES: List<Pair<Long?, String>> get() = listOf(
+    null to t("Bez sjenčanja"), 0xFFC88800 to t("Žuta"), 0xFFE95420 to t("Narančasta"), 0xFFE62D42 to t("Crvena"),
+    0xFF3A944A to t("Zelena"), 0xFF2190A4 to t("Tirkizna"), 0xFF3584E4 to t("Plava"), 0xFF9141AC to t("Ljubičasta")
 )
 
 private const val PULL_GO = 56f
@@ -170,9 +171,9 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
 
     // Naslov
     val tabAcc = tab?.let { accById[it] }
-    var title = tabAcc?.name ?: "Svi mailovi"
-    var subtitle = if (tabAcc == null) "${accounts.size} ${if (accounts.size == 1) "račun" else "računa"} · ${unreadOf(null)} nepročitano"
-        else "${tabAcc.email} · ${unreadOf(tabAcc.id)} nepročitano"
+    var title = tabAcc?.name ?: t("Svi mailovi")
+    var subtitle = if (tabAcc == null) t("{0} · {1} nepročitano", if (accounts.size == 1) t("{0} račun", accounts.size) else t("{0} računa", accounts.size), unreadOf(null))
+        else t("{0} · {1} nepročitano", tabAcc.email, unreadOf(tabAcc.id))
     folder?.let { (a, f) -> if (f != "inbox") { title = FOLDERS.find { it.first == f }?.second ?: f; subtitle = accById[a]?.name ?: "" } }
     var subColor: Color? = null
 
@@ -183,10 +184,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     val pullDp = with(density) { pull.toDp() }
     val holding = !sync.running && pullDp.value >= PULL_GO
     when {
-        sync.running -> { subtitle = "Sinkroniziram " + (sync.scopeId?.let { accById[it]?.name } ?: "sve račune") + "…"; subColor = wm.accentText }
-        holding -> { subtitle = "Drži još malo za sinkronizaciju…"; subColor = wm.accentText }
-        pull > 4f -> subtitle = "Povuci niže i drži"
-        sync.syncedLabel != null -> subtitle = "${sync.syncedLabel} · sinkronizirano upravo sada"
+        sync.running -> { subtitle = t("Sinkroniziram ") + (sync.scopeId?.let { accById[it]?.name } ?: t("sve račune")) + "…"; subColor = wm.accentText }
+        holding -> { subtitle = t("Drži još malo za sinkronizaciju…"); subColor = wm.accentText }
+        pull > 4f -> subtitle = t("Povuci niže i drži")
+        sync.syncedLabel != null -> subtitle = t("{0} · sinkronizirano upravo sada", sync.syncedLabel)
     }
     LaunchedEffect(holding) {
         if (holding) {
@@ -235,11 +236,11 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             HeaderBar(title, subtitle, subColor,
                 start = {
                     val angle by animateFloatAsState(if (sync.running && sync.mode == SyncMode.BUTTON) 360f else 0f, label = "s")
-                    IconBtn(Icons.Outlined.Refresh, "Sinkroniziraj sve račune", modifier = Modifier.rotate(angle)) { sync.start(null, SyncMode.BUTTON) }
+                    IconBtn(Icons.Outlined.Refresh, t("Sinkroniziraj sve račune"), modifier = Modifier.rotate(angle)) { sync.start(null, SyncMode.BUTTON) }
                 },
                 end = {
-                    IconBtn(Icons.Outlined.Search, "Pretraži mailove") { searchOpen = true }
-                    IconBtn(Icons.Outlined.Menu, "Mape i računi") { drawer = true }
+                    IconBtn(Icons.Outlined.Search, t("Pretraži mailove")) { searchOpen = true }
+                    IconBtn(Icons.Outlined.Menu, t("Mape i računi")) { drawer = true }
                 }
             )
 
@@ -253,8 +254,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp))
                     .background(mix(wm.view, wm.error, 0.16f)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("${a.name}: Google traži ponovnu prijavu", color = wm.fg, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    ReauthButton(store, a.id, "Prijavi se")
+                    Text(t("{0}: Google traži ponovnu prijavu", a.name), color = wm.fg, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    ReauthButton(store, a.id, t("Prijavi se"))
                 }
             }
 
@@ -296,7 +297,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Filled.PushPin, null, tint = wm.dim, modifier = Modifier.size(13.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Prikvačeno", color = wm.dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(t("Prikvačeno"), color = wm.dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 pinned.forEach { c ->
                                     MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id,
@@ -322,9 +323,9 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 val sections = listOf("new" to newOnes, "read" to readOnes).filter { it.second.isNotEmpty() }
                                 if (rest.isEmpty()) item {
                                     Text(
-                                        if (folder?.second == "outbox") "Nema neposlanih mailova. Mail koji ne uspije otići čeka ovdje dok ga ne pošalješ ponovno."
-                                        else if (folder != null && folder?.second !in listOf("inbox", "sent")) "Mapa je prazna. Razgovor premjestiš ovamo dugim pritiskom na njega → Premjesti u mapu."
-                                        else "Nema mailova. Povuci listu prema dolje i drži ili dodirni sinkronizaciju gore lijevo.",
+                                        if (folder?.second == "outbox") t("Nema neposlanih mailova. Mail koji ne uspije otići čeka ovdje dok ga ne pošalješ ponovno.")
+                                        else if (folder != null && folder?.second !in listOf("inbox", "sent")) t("Mapa je prazna. Razgovor premjestiš ovamo dugim pritiskom na njega → Premjesti u mapu.")
+                                        else t("Nema mailova. Povuci listu prema dolje i drži ili dodirni sinkronizaciju gore lijevo."),
                                         color = wm.dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp)
                                     )
                                 }
@@ -338,7 +339,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                             val h = 1.dp.toPx()
                                             drawRect(wm.border, topLeft = Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
                                         }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                            Text(if (key == "new") "Nepročitani · ${list.size}" else "Pročitani · ${list.size}",
+                                            Text(if (key == "new") t("Nepročitani · {0}", list.size) else t("Pročitani · {0}", list.size),
                                                 color = fit(tint, mix(segBg, tint, 0.16f), wm.fg), fontWeight = FontWeight.Bold, fontSize = 13.sp,
                                                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(segBg, tint, 0.16f)).padding(horizontal = 12.dp, vertical = 3.dp))
                                         }
@@ -380,7 +381,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 if (acc == null) Icon(Icons.Outlined.Inbox, null, tint = if (on) wm.text(c) else wm.dim, modifier = Modifier.size(20.dp))
                                 else SolidBadge(acc.name, c, 22.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text(acc?.name ?: state.settings.allTabName, color = if (on) wm.text(c) else wm.dim, fontSize = 13.sp,
+                                Text(acc?.name ?: allTabLabel(state.settings.allTabName), color = if (on) wm.text(c) else wm.dim, fontSize = 13.sp,
                                     fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (n > 0 && !on) {
@@ -420,7 +421,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 Text(d.text, color = Color.White, fontSize = 14.sp,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { d.restore(); undo = null }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text("Poništi", color = fit(wm.accent, wm.toast, Color.White),
+                    Text(t("Poništi"), color = fit(wm.accent, wm.toast, Color.White),
                         fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
@@ -456,8 +457,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                         close {
                             undo = when (r) {
                                 is MenuResult.Deleted -> deleteUndo(store, mc.id)
-                                is MenuResult.Moved -> Undo("Premješteno: ${FOLDERS.find { it.first == r.folder }?.second ?: r.folder}") { store.moveConv(mc.id, r.from) }
-                                is MenuResult.Blocked -> Undo("Blokiran: ${r.person.name}") { store.unblock(r.person.email) }
+                                is MenuResult.Moved -> Undo(t("Premješteno: {0}", FOLDERS.find { it.first == r.folder }?.second ?: r.folder)) { store.moveConv(mc.id, r.from) }
+                                is MenuResult.Blocked -> Undo(t("Blokiran: {0}", r.person.name)) { store.unblock(r.person.email) }
                                 MenuResult.Unread -> null
                             }
                         }
@@ -477,12 +478,12 @@ private fun EmptyAccounts(onAdd: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         AppIcon(96.dp)
         Spacer(Modifier.height(20.dp))
-        Text("Dobro došao u WeMail", color = wm.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(t("Dobro došao u WeMail"), color = wm.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Dodaj svoj Gmail račun. Prijava ide preko Googlea, lozinku nikad ne upisuješ u WeMail. Možeš dodati do 3 računa.",
+        Text(t("Dodaj svoj Gmail račun. Prijava ide preko Googlea, lozinku nikad ne upisuješ u WeMail. Možeš dodati do 3 računa."),
             color = wm.dim, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
-        PillButton("Dodaj račun", modifier = Modifier.fillMaxWidth(), onClick = onAdd)
+        PillButton(t("Dodaj račun"), modifier = Modifier.fillMaxWidth(), onClick = onAdd)
     }
 }
 
@@ -521,9 +522,9 @@ private fun MailRow(
     Box(Modifier.fillMaxWidth().padding(horizontal = sideInset).clip(shape).background(wm.errorBg)) {
         Box(Modifier.matchParentSize()) {
             Box(
-                Modifier.align(Alignment.CenterEnd).width(88.dp).fillMaxHeight().clickable(onClickLabel = "Obriši", role = Role.Button, onClick = onDelete),
+                Modifier.align(Alignment.CenterEnd).width(88.dp).fillMaxHeight().clickable(onClickLabel = t("Obriši"), role = Role.Button, onClick = onDelete),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Outlined.Delete, "Obriši razgovor ${c.subject}", tint = Color.White, modifier = Modifier.size(24.dp)) }
+            ) { Icon(Icons.Outlined.Delete, t("Obriši razgovor {0}", c.subject), tint = Color.White, modifier = Modifier.size(24.dp)) }
         }
         Box(
             Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.fillMaxWidth().clip(shape).background(bg)
@@ -545,7 +546,7 @@ private fun MailRow(
                         scope.launch { offset.snapTo((offset.value + amount).coerceIn(-trashPx, 0f)) }
                     }
                 }
-                .combinedClickable(onClick = onOpen, onLongClick = onLong, onLongClickLabel = "Opcije")
+                .combinedClickable(onClick = onOpen, onLongClick = onLong, onLongClickLabel = t("Opcije"))
         ) {
             Row(Modifier.fillMaxWidth().alpha(if (faded) 0.72f else 1f).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.Top) {
                 when (look.iconShape) {
@@ -565,9 +566,9 @@ private fun MailRow(
                         Column(Modifier.weight(1f)) {
                             Text(c.subject, color = wm.fg, fontWeight = weight, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text((if (last.mine) "Ja: " else "") + last.body, color = wm.dim, fontSize = 13.sp, maxLines = 1,
+                                Text((if (last.mine) t("Ja: ") else "") + last.body, color = wm.dim, fontSize = 13.sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                if (c.group) { Spacer(Modifier.width(6.dp)); Tag("Grupa", mix(wm.view, wm.fg, 0.1f), wm.fg) }
+                                if (c.group) { Spacer(Modifier.width(6.dp)); Tag(t("Grupa"), mix(wm.view, wm.fg, 0.1f), wm.fg) }
                                 if (showAcct && acc != null) {
                                     Spacer(Modifier.width(6.dp))
                                     val soft = wm.soft(accColor)
@@ -575,8 +576,8 @@ private fun MailRow(
                                 }
                             }
                         }
-                        if (c.muted) IconSmall(Icons.Outlined.NotificationsOff, "Uključi obavijesti za ${c.subject}", wm.dim, onUnmute)
-                        if (c.pinned) IconSmall(Icons.Filled.PushPin, "Otkvači ${c.subject}", wm.accentText, onUnpin)
+                        if (c.muted) IconSmall(Icons.Outlined.NotificationsOff, t("Uključi obavijesti za {0}", c.subject), wm.dim, onUnmute)
+                        if (c.pinned) IconSmall(Icons.Filled.PushPin, t("Otkvači {0}", c.subject), wm.accentText, onUnpin)
                     }
                 }
             }
@@ -612,7 +613,7 @@ private fun PullIndicator(pull: Float, goPx: Float, hold: Float, spinning: Boole
             if (spinning) CircularProgressIndicator(Modifier.size(22.dp), color = wm.accentText, strokeWidth = 2.5.dp)
             else {
                 CircularProgressIndicator(progress = { hold }, modifier = Modifier.size(28.dp), color = wm.accentText, trackColor = wm.border, strokeWidth = 2.5.dp)
-                Icon(Icons.Outlined.Refresh, "Povuci i drži za sinkronizaciju", tint = wm.accentText,
+                Icon(Icons.Outlined.Refresh, t("Povuci i drži za sinkronizaciju"), tint = wm.accentText,
                     modifier = Modifier.size(16.dp).rotate((minOf(pull, goPx) / goPx) * 270f))
             }
         }
@@ -645,12 +646,12 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
                             )
                         }
                     }
-                    .clickable(onClickLabel = "Novi mail", role = Role.Button, onClick = onClick),
+                    .clickable(onClickLabel = t("Novi mail"), role = Role.Button, onClick = onClick),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
             ) {
                 Icon(Icons.Outlined.Edit, null, tint = Color.White, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Novi mail", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(t("Novi mail"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
     }
@@ -670,8 +671,8 @@ private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
             } else CircularProgressIndicator(Modifier.size(30.dp), color = wm.accentText, strokeWidth = 3.dp)
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(if (sync.popupDone) "Sve je sinkronizirano" else "Sinkronizacija", color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(if (sync.popupDone) "Svi računi su ažurni" else "${sync.done.size} od ${accounts.size} računa gotovo", color = wm.dim, fontSize = 12.sp)
+                Text(if (sync.popupDone) t("Sve je sinkronizirano") else t("Sinkronizacija"), color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(if (sync.popupDone) t("Svi računi su ažurni") else t("{0} od {1} računa gotovo", sync.done.size, accounts.size), color = wm.dim, fontSize = 12.sp)
             }
         }
         accounts.forEach { a ->
@@ -679,7 +680,7 @@ private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
                 SolidBadge(a.name, Color(a.color), 20.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(a.name, color = wm.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (a.id in sync.done || sync.popupDone) Icon(Icons.Filled.Check, "Gotovo", tint = wm.success, modifier = Modifier.size(18.dp))
+                if (a.id in sync.done || sync.popupDone) Icon(Icons.Filled.Check, t("Gotovo"), tint = wm.success, modifier = Modifier.size(18.dp))
                 else CircularProgressIndicator(Modifier.size(16.dp), color = wm.dim, strokeWidth = 2.dp)
             }
         }
@@ -697,9 +698,9 @@ private fun FolderDrawer(
     BoxWithConstraints(Modifier.fillMaxHeight()) {
         Column(Modifier.width(maxWidth * 0.7f).fillMaxHeight().background(wm.bg)) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (single) "Mape · ${list.firstOrNull()?.name ?: ""}" else "Računi i mape", color = wm.fg, fontWeight = FontWeight.Bold,
+                Text(if (single) t("Mape · {0}", list.firstOrNull()?.name ?: "") else t("Računi i mape"), color = wm.fg, fontWeight = FontWeight.Bold,
                     fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconBtn(Icons.Filled.Close, "Zatvori", onClick = onClose)
+                IconBtn(Icons.Filled.Close, t("Zatvori"), onClick = onClose)
             }
             Divider()
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp)) {
@@ -740,7 +741,7 @@ private fun FolderDrawer(
                                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (count > 0) Text("$count", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.size(40.dp).clickable(onClickLabel = if (pinnedF) "Otkvači mapu $name" else "Prikvači mapu $name") {
+                            Box(Modifier.size(40.dp).clickable(onClickLabel = if (pinnedF) t("Otkvači mapu {0}", name) else t("Prikvači mapu {0}", name)) {
                                 store.updateAccount(a.id) { it.copy(pinnedFolders = if (pinnedF) it.pinnedFolders - id else it.pinnedFolders + id) }
                             }, contentAlignment = Alignment.Center) {
                                 Icon(if (pinnedF) Icons.Filled.PushPin else Icons.Outlined.PushPin, null,
@@ -755,7 +756,7 @@ private fun FolderDrawer(
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Settings, null, tint = wm.fg, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
-                Text("Postavke", color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(t("Postavke"), color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -765,4 +766,7 @@ private fun FolderDrawer(
 class Undo(val text: String, val restore: () -> Unit)
 
 private fun deleteUndo(store: Store, id: String): Undo? =
-    store.deleteConv(id)?.let { d -> Undo("Obrisano: ${d.subject}") { store.restoreConv(d) } }
+    store.deleteConv(id)?.let { d -> Undo(t("Obrisano: {0}", d.subject)) { store.restoreConv(d) } }
+
+/** Zadani naziv prve kartice („Svi”) prati jezik; vlastiti naziv ostaje kako je upisan. */
+fun allTabLabel(name: String) = if (name == "Svi") t("Svi") else name

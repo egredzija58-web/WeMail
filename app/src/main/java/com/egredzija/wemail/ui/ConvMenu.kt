@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,11 +101,11 @@ fun ConvMenu(
     ) {
         when (page) {
             "folders" -> {
-                SubHeader("Premjesti u mapu", acc?.let { "${it.name} · ${it.email}" } ?: "") { page = "main" }
+                SubHeader(t("Premjesti u mapu"), acc?.let { "${it.name} · ${it.email}" } ?: "") { page = "main" }
                 Divider()
                 FOLDERS.filter { it.first in MOVE_TARGETS }.forEach { (id, name, icon) ->
                     val here = c.folder == id
-                    MenuItem(icon, if (here) "$name (ovdje je sad)" else name, if (here) wm.dim else wm.fg, enabled = !here) {
+                    MenuItem(icon, if (here) t("{0} (ovdje je sad)", name) else name, if (here) wm.dim else wm.fg, enabled = !here) {
                         val from = c.folder
                         store.moveConv(c.id, id)
                         onResult(MenuResult.Moved(id, from))
@@ -112,7 +113,7 @@ fun ConvMenu(
                 }
             }
             "block" -> {
-                SubHeader("Blokiraj pošiljatelja", "Mailovi idu u Neželjenu poštu, bez obavijesti") { page = "main" }
+                SubHeader(t("Blokiraj pošiljatelja"), t("Mailovi idu u Neželjenu poštu, bez obavijesti")) { page = "main" }
                 Divider()
                 senders.forEach { p ->
                     val isBl = store.isBlocked(p.email)
@@ -131,35 +132,35 @@ fun ConvMenu(
                                     else { store.block(p); onResult(MenuResult.Blocked(p)) }
                                 }.padding(horizontal = 14.dp, vertical = 9.dp)
                         ) {
-                            Text(if (isBl) "Odblokiraj" else "Blokiraj", color = if (isBl) wm.fg else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(if (isBl) t("Odblokiraj") else t("Blokiraj"), color = if (isBl) wm.fg else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
                 }
-                Text("Odblokirati možeš u Postavke → Blokirani pošiljatelji.", color = wm.dim, fontSize = 12.sp,
+                Text(t("Odblokirati možeš u Postavke → Blokirani pošiljatelji."), color = wm.dim, fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
             else -> {
                 Column(Modifier.padding(12.dp)) {
                     Text(title, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text((c.starter ?: c.participants.first()).name + (if (c.group) " · grupni razgovor" else "") +
+                    Text((c.starter ?: c.participants.first()).name + (if (c.group) t(" · grupni razgovor") else "") +
                         (FOLDERS.find { it.first == c.folder && c.folder != "inbox" }?.let { " · ${it.second}" } ?: ""),
                         color = wm.dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Divider()
                 extra?.invoke()
                 MenuItem(if (c.unread) Icons.Outlined.MarkEmailRead else Icons.Outlined.MarkEmailUnread,
-                    if (c.unread) "Označi kao pročitano" else "Označi kao nepročitano", wm.fg) {
+                    if (c.unread) t("Označi kao pročitano") else t("Označi kao nepročitano"), wm.fg) {
                     store.setUnread(c.id, !c.unread)
                     if (c.unread) onClose() else onResult(MenuResult.Unread)
                 }
-                if (c.folder == "inbox") MenuItem(Icons.Outlined.PushPin, if (c.pinned) "Otkvači s vrha" else "Prikvači na vrh", wm.fg) {
+                if (c.folder == "inbox") MenuItem(Icons.Outlined.PushPin, if (c.pinned) t("Otkvači s vrha") else t("Prikvači na vrh"), wm.fg) {
                     store.updateConv(c.id) { it.copy(pinned = !it.pinned) }; onClose()
                 }
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.WaterDrop, null, tint = wm.fg, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(14.dp))
-                        Text("Boja sjenčanja", color = wm.fg, fontSize = 15.sp)
+                        Text(t("Boja sjenčanja"), color = wm.fg, fontSize = 15.sp)
                     }
                     Spacer(Modifier.size(8.dp))
                     Row(Modifier.fillMaxWidth().padding(start = 34.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -176,24 +177,24 @@ fun ConvMenu(
                     }
                 }
                 MenuItem(if (c.muted) Icons.Outlined.NotificationsNone else Icons.Outlined.NotificationsOff,
-                    if (c.muted) "Uključi obavijesti" else "Utišaj razgovor (bez obavijesti)", wm.fg) {
+                    if (c.muted) t("Uključi obavijesti") else t("Utišaj razgovor (bez obavijesti)"), wm.fg) {
                     store.updateConv(c.id) { it.copy(muted = !it.muted) }; onClose()
                 }
-                if (c.folder != "archive") MenuItem(Icons.Outlined.Archive, "Arhiviraj", wm.fg) {
+                if (c.folder != "archive") MenuItem(Icons.Outlined.Archive, t("Arhiviraj"), wm.fg) {
                     val from = c.folder
                     store.moveConv(c.id, "archive"); onResult(MenuResult.Moved("archive", from))
                 }
-                MenuItem(Icons.Outlined.DriveFileMove, "Premjesti u mapu", wm.fg, more = true) { page = "folders" }
+                MenuItem(Icons.Outlined.DriveFileMove, t("Premjesti u mapu"), wm.fg, more = true) { page = "folders" }
                 if (senders.isNotEmpty()) {
                     val one = senders.singleOrNull()
                     MenuItem(Icons.Outlined.Block,
                         when {
-                            one != null && store.isBlocked(one.email) -> "Odblokiraj: ${one.name}"
-                            one != null -> "Blokiraj: ${one.name}"
-                            else -> "Blokiraj pošiljatelja"
+                            one != null && store.isBlocked(one.email) -> t("Odblokiraj: {0}", one.name)
+                            one != null -> t("Blokiraj: {0}", one.name)
+                            else -> t("Blokiraj pošiljatelja")
                         }, wm.fg, more = true) { page = "block" }
                 }
-                MenuItem(Icons.Outlined.Delete, "Obriši razgovor", wm.error) {
+                MenuItem(Icons.Outlined.Delete, t("Obriši razgovor"), wm.error) {
                     onResult(MenuResult.Deleted)
                 }
             }
@@ -229,7 +230,7 @@ fun WmSheet(onDismiss: () -> Unit, content: @Composable (close: (after: () -> Un
 private fun SubHeader(title: String, sub: String, onBack: () -> Unit) {
     val wm = LocalWm.current
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = onBack)
+        IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag"), onClick = onBack)
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             if (sub.isNotBlank()) Text(sub, color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

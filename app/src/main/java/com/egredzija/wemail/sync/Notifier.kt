@@ -1,5 +1,6 @@
 package com.egredzija.wemail.sync
 
+import com.egredzija.wemail.i18n.t
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -39,15 +40,15 @@ object Notifier {
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_SYSTEM, "Novi mailovi (sistemski)", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(CH_QUIET, "Novi mailovi (tiho)", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel(CH_SYSTEM, t("Novi mailovi (sistemski)"), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_QUIET, t("Novi mailovi (tiho)"), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null); enableVibration(false); vibrationPattern = longArrayOf(0)
         })
-        nm.createNotificationChannel(NotificationChannel(CH_VIBRATE, "Novi mailovi (samo vibracija)", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel(CH_VIBRATE, t("Novi mailovi (samo vibracija)"), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 250, 120, 250)
         })
-        nm.createNotificationChannel(NotificationChannel(CH_SEND, "Neuspjelo slanje", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(CH_SILENT, "Novi mailovi (nečujno)", NotificationManager.IMPORTANCE_MIN).apply {
+        nm.createNotificationChannel(NotificationChannel(CH_SEND, t("Neuspjelo slanje"), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_SILENT, t("Novi mailovi (nečujno)"), NotificationManager.IMPORTANCE_MIN).apply {
             setSound(null, null); enableVibration(false); setShowBadge(true)
         })
     }
@@ -114,7 +115,7 @@ object Notifier {
             lines.forEach { inbox.addLine(it) }
             val summary = NotificationCompat.Builder(ctx, channel)
                 .setSmallIcon(R.drawable.ic_stat_wemail)
-                .setContentTitle(if (total > 1) "$total novih mailova" else msg.from.name)
+                .setContentTitle(if (total > 1) t("{0} novih mailova", total) else msg.from.name)
                 .setContentText(if (total > 1) lines.first() else conv.subject)
                 .setStyle(inbox)
                 .setColor(ORANGE)
@@ -140,17 +141,17 @@ object Notifier {
         }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val retry = PendingIntent.getBroadcast(ctx, id, Intent(ctx, com.egredzija.wemail.ui.SendRetryReceiver::class.java)
             .putExtra("conv", item.convId).putExtra("msg", item.msgId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = "${item.subject} → ${item.to}\nNema veze s poslužiteljem. Mail čeka u Izlaznoj pošti."
+        val text = t("{0} → {1}\nNema veze s poslužiteljem. Mail čeka u Izlaznoj pošti.", item.subject, item.to)
         val n = NotificationCompat.Builder(ctx, CH_SEND)
             .setSmallIcon(R.drawable.ic_stat_wemail)
-            .setContentTitle("Mail nije poslan")
+            .setContentTitle(t("Mail nije poslan"))
             .setContentText("${item.subject} → ${item.to}")
             .setSubText(item.accountName)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setColor(ORANGE)
             .setContentIntent(open)
-            .addAction(0, "Pokušaj ponovno", retry)
-            .addAction(0, "Otvori", open)
+            .addAction(0, t("Pokušaj ponovno"), retry)
+            .addAction(0, t("Otvori"), open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()

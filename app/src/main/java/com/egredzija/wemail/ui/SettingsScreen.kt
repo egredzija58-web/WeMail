@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
@@ -61,7 +62,7 @@ import com.egredzija.wemail.data.Store
 import com.egredzija.wemail.data.ThemeMode
 import com.egredzija.wemail.sync.SyncWorker
 
-private val INTERVALS = listOf(0 to "Ručno", 15 to "Svakih 15 minuta", 30 to "Svakih 30 minuta", 60 to "Svaki sat", 120 to "Svaka 2 sata", 360 to "Svakih 6 sati")
+private val INTERVALS get() = listOf(0 to t("Ručno"), 15 to t("Svakih 15 minuta"), 30 to t("Svakih 30 minuta"), 60 to t("Svaki sat"), 120 to t("Svaka 2 sata"), 360 to t("Svakih 6 sati"))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,16 +77,16 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
     var confirmReset by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(wm.bg)) {
-        HeaderBar("Postavke", start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = back) })
+        HeaderBar(t("Postavke"), start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag"), onClick = back) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 24.dp)) {
 
             // ---- Računi i kartice ----
-            GroupTitle("Računi i kartice na dnu")
+            GroupTitle(t("Računi i kartice na dnu"))
             BoxedList {
-                ActionRow(s.allTabName, "Prva kartica, svi računi zajedno", leading = { SolidBadge(s.allTabName, wm.accent, 30.dp) },
+                ActionRow(allTabLabel(s.allTabName), t("Prva kartica, svi računi zajedno"), leading = { SolidBadge(allTabLabel(s.allTabName), wm.accent, 30.dp) },
                     trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim) }) { openAcc = if (openAcc == "all") null else "all" }
                 if (openAcc == "all") Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-                    TextField("Naziv kartice", s.allTabName) { v -> store.settings { it.copy(allTabName = v.ifBlank { "Svi" }) } }
+                    TextField(t("Naziv kartice"), allTabLabel(s.allTabName)) { v -> store.settings { it.copy(allTabName = v.ifBlank { "Svi" }) } }
                 }
                 state.accounts.forEachIndexed { i, a ->
                     Divider()
@@ -94,82 +95,84 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                         openAcc = if (openAcc == a.id) null else a.id
                     }
                     if (openAcc == a.id) Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TextField("Naziv kartice", a.name) { v -> store.updateAccount(a.id) { it.copy(name = v) } }
-                        Text("Boja kartice", color = wm.dim, fontSize = 12.sp)
+                        TextField(t("Naziv kartice"), a.name) { v -> store.updateAccount(a.id) { it.copy(name = v) } }
+                        Text(t("Boja kartice"), color = wm.dim, fontSize = 12.sp)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             ACCOUNT_COLORS.forEach { c -> ColorDot(Color(c), a.color == c) { store.updateAccount(a.id) { it.copy(color = c) } } }
                         }
                         if (a.needsAuth) ReauthButton(store, a.id)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PillButton("Gore", primary = false, enabled = i > 0, modifier = Modifier.weight(1f)) { store.moveAccount(a.id, -1) }
-                            PillButton("Dolje", primary = false, enabled = i < state.accounts.size - 1, modifier = Modifier.weight(1f)) { store.moveAccount(a.id, 1) }
+                            PillButton(t("Gore"), primary = false, enabled = i > 0, modifier = Modifier.weight(1f)) { store.moveAccount(a.id, -1) }
+                            PillButton(t("Dolje"), primary = false, enabled = i < state.accounts.size - 1, modifier = Modifier.weight(1f)) { store.moveAccount(a.id, 1) }
                         }
-                        PillButton("Ukloni račun", primary = false, modifier = Modifier.fillMaxWidth()) { store.removeAccount(a.id); openAcc = null }
+                        PillButton(t("Ukloni račun"), primary = false, modifier = Modifier.fillMaxWidth()) { store.removeAccount(a.id); openAcc = null }
                     }
                 }
                 Divider()
                 val canAdd = state.accounts.size < MAX_ACCOUNTS
-                ActionRow(if (canAdd) "Dodaj račun" else "Dodano je najviše računa", if (canAdd) "Gmail · još ${MAX_ACCOUNTS - state.accounts.size} od $MAX_ACCOUNTS" else "Najviše $MAX_ACCOUNTS računa",
+                ActionRow(if (canAdd) t("Dodaj račun") else t("Dodano je najviše računa"), if (canAdd) t("Gmail · još {0} od {1}", MAX_ACCOUNTS - state.accounts.size, MAX_ACCOUNTS) else t("Najviše {0} računa", MAX_ACCOUNTS),
                     subColor = wm.dim) { if (canAdd) push(Screen.AddAccount) }
             }
 
             // ---- Izgled ----
-            GroupTitle("Izgled")
+            GroupTitle(t("Izgled"))
             BoxedList {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Stil", color = wm.fg, fontSize = 15.sp)
+                    Text(t("Jezik"), color = wm.fg, fontSize = 15.sp)
+                    Segmented(listOf("hr" to "Hrvatski", "en" to "English"), s.lang) { v -> store.settings { it.copy(lang = v) } }
+                    Text(t("Stil"), color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
                     Segmented(ThemeMode.entries.map { it.name to it.label }, s.mode.name) { v -> store.settings { it.copy(mode = ThemeMode.valueOf(v)) } }
-                    Text("Boja naglaska", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(t("Boja naglaska"), color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
                     val cur = ACCENTS.find { it.key == s.accent } ?: ACCENTS.first()
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ACCENTS.forEach { ac -> ColorDot(Color(ac.bg), ac.key == cur.key) { store.settings { it.copy(accent = ac.key) } } }
                     }
                     Text(cur.name, color = wm.dim, fontSize = 12.sp)
-                    Text("Prikaz razgovora", color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
-                    Segmented(listOf("default" to "Zadano", "chat" to "Poruke", "full" to "Cijeli mail"), s.threadView) { v -> store.settings { it.copy(threadView = v) } }
+                    Text(t("Prikaz razgovora"), color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                    Segmented(listOf("default" to t("Zadano"), "chat" to t("Poruke"), "full" to t("Cijeli mail")), s.threadView) { v -> store.settings { it.copy(threadView = v) } }
                     Text(when (s.threadView) {
-                        "chat" -> "Razgovor se otvara kao Poruke."
-                        "full" -> "Razgovor se otvara kao Cijeli mailovi."
-                        else -> "Kao dosad: razgovor se otvara kao Poruke."
-                    } + " Gumbom na vrhu razgovora i dalje možeš promijeniti prikaz.", color = wm.dim, fontSize = 12.sp)
+                        "chat" -> t("Razgovor se otvara kao Poruke.")
+                        "full" -> t("Razgovor se otvara kao Cijeli mailovi.")
+                        else -> t("Kao dosad: razgovor se otvara kao Poruke.")
+                    } + t(" Gumbom na vrhu razgovora i dalje možeš promijeniti prikaz."), color = wm.dim, fontSize = 12.sp)
                 }
             }
 
             // ---- Izgled liste ----
-            GroupTitle("Izgled liste mailova")
+            GroupTitle(t("Izgled liste mailova"))
             BoxedList {
                 ListPreview(s.list)
                 Divider()
                 val L = s.list
                 fun setL(f: (ListLook) -> ListLook) = store.settings { it.copy(list = f(it.list)) }
-                LookRow("Stil liste", listOf("standard" to "Standardni", "rounded" to "Zaobljeni"), L.style) { v -> setL { it.copy(style = v) } }
-                LookRow("Razmak između mailova", listOf("none" to "Bez", "small" to "Mali", "medium" to "Srednji", "large" to "Veliki"), L.gap) { v -> setL { it.copy(gap = v) } }
-                LookRow("Razdjelnik", listOf("line" to "Siva linija", "color" to "Boja računa", "none" to "Bez"), L.divider) { v -> setL { it.copy(divider = v) } }
-                LookRow("Veličina ikone", listOf("small" to "Mala", "medium" to "Srednja", "large" to "Velika"), L.iconSize) { v -> setL { it.copy(iconSize = v) } }
-                LookRow("Oblik ikone", listOf("circle" to "Krug", "square" to "Kvadrat", "none" to "Samo slovo"), L.iconShape) { v -> setL { it.copy(iconShape = v) } }
-                Text("Dugi pritisak na mail otvara izbornik: prikvači, boja sjenčanja, utišaj, obriši. Povlačenje maila ulijevo otkriva kantu.",
+                LookRow(t("Stil liste"), listOf("standard" to t("Standardni"), "rounded" to t("Zaobljeni")), L.style) { v -> setL { it.copy(style = v) } }
+                LookRow(t("Razmak između mailova"), listOf("none" to t("Bez"), "small" to t("Mali"), "medium" to t("Srednji"), "large" to t("Veliki")), L.gap) { v -> setL { it.copy(gap = v) } }
+                LookRow(t("Razdjelnik"), listOf("line" to t("Siva linija"), "color" to t("Boja računa"), "none" to t("Bez")), L.divider) { v -> setL { it.copy(divider = v) } }
+                LookRow(t("Veličina ikone"), listOf("small" to t("Mala"), "medium" to t("Srednja"), "large" to t("Velika")), L.iconSize) { v -> setL { it.copy(iconSize = v) } }
+                LookRow(t("Oblik ikone"), listOf("circle" to t("Krug"), "square" to t("Kvadrat"), "none" to t("Samo slovo")), L.iconShape) { v -> setL { it.copy(iconShape = v) } }
+                Text(t("Dugi pritisak na mail otvara izbornik: prikvači, boja sjenčanja, utišaj, obriši. Povlačenje maila ulijevo otkriva kantu."),
                     color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
             }
 
             // ---- Sinkronizacija ----
-            GroupTitle("Sinkronizacija")
+            GroupTitle(t("Sinkronizacija"))
             BoxedList {
-                SwitchRow("Sinkroniziraj pri pokretanju", "Ručno: tipka gore lijevo ili povuci listu i drži", s.syncOnLaunch) { v -> store.settings { it.copy(syncOnLaunch = v) } }
+                SwitchRow(t("Sinkroniziraj pri pokretanju"), t("Ručno: tipka gore lijevo ili povuci listu i drži"), s.syncOnLaunch) { v -> store.settings { it.copy(syncOnLaunch = v) } }
                 Divider()
-                ActionRow("Provjera novih mailova", INTERVALS.find { it.first == s.syncMinutes }?.second ?: "${s.syncMinutes} min", subColor = wm.accentText,
+                ActionRow(t("Provjera novih mailova"), INTERVALS.find { it.first == s.syncMinutes }?.second ?: t("{0} min", s.syncMinutes), subColor = wm.accentText,
                     trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim, modifier = Modifier.rotate(if (openInterval) 90f else 0f)) }) { openInterval = !openInterval }
                 if (openInterval) INTERVALS.forEach { (m, label) ->
-                    ActionRow(label, if (m == 0) "Samo tipkom ili povlačenjem liste" else null, leading = { Radio(s.syncMinutes == m) }) {
+                    ActionRow(label, if (m == 0) t("Samo tipkom ili povlačenjem liste") else null, leading = { Radio(s.syncMinutes == m) }) {
                         store.settings { it.copy(syncMinutes = m) }
                         SyncWorker.schedule(ctx, store.value.settings)
                     }
                 }
-                Text("Automatska sinkronizacija preuzima nove mailove u pozadini (Android je može malo odgoditi radi baterije) i šalje obavijest.", color = wm.dim, fontSize = 12.sp,
+                Text(t("Automatska sinkronizacija preuzima nove mailove u pozadini (Android je može malo odgoditi radi baterije) i šalje obavijest."), color = wm.dim, fontSize = 12.sp,
                     modifier = Modifier.padding(14.dp))
             }
 
             // ---- Obavijesti ----
-            GroupTitle("Obavijesti")
+            GroupTitle(t("Obavijesti"))
             BoxedList {
                 state.accounts.forEach { a ->
                     ActionRow(a.name, a.notif.label, subColor = if (a.notif == NotifMode.SYSTEM) wm.dim else wm.accentText,
@@ -182,21 +185,21 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                     }
                     Divider()
                 }
-                SwitchRow("Noćni mod", if (s.nightEnabled) "${hhmm(s.nightFrom)} – ${hhmm(s.nightTo)}" else "Isključeno", s.nightEnabled) { v -> store.settings { it.copy(nightEnabled = v) } }
+                SwitchRow(t("Noćni mod"), if (s.nightEnabled) "${hhmm(s.nightFrom)} – ${hhmm(s.nightTo)}" else t("Isključeno"), s.nightEnabled) { v -> store.settings { it.copy(nightEnabled = v) } }
                 if (s.nightEnabled) Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TimeBox("Od", s.nightFrom, Modifier.weight(1f)) { TimePickerDialog(ctx, { _, h, m -> store.settings { it.copy(nightFrom = h * 60 + m) } }, s.nightFrom / 60, s.nightFrom % 60, true).show() }
-                        TimeBox("Do", s.nightTo, Modifier.weight(1f)) { TimePickerDialog(ctx, { _, h, m -> store.settings { it.copy(nightTo = h * 60 + m) } }, s.nightTo / 60, s.nightTo % 60, true).show() }
+                        TimeBox(t("Od"), s.nightFrom, Modifier.weight(1f)) { TimePickerDialog(ctx, { _, h, m -> store.settings { it.copy(nightFrom = h * 60 + m) } }, s.nightFrom / 60, s.nightFrom % 60, true).show() }
+                        TimeBox(t("Do"), s.nightTo, Modifier.weight(1f)) { TimePickerDialog(ctx, { _, h, m -> store.settings { it.copy(nightTo = h * 60 + m) } }, s.nightTo / 60, s.nightTo % 60, true).show() }
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(mix(wm.card, wm.accent, if (wm.dark) 0.14f else 0.07f)).padding(12.dp)) {
                         Icon(Icons.Outlined.Bedtime, null, tint = wm.accentText, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text("U tom periodu nema obavijesti. Ujutro te u centru obavijesti čeka jedna obavijest s brojem novih mailova, bez zvuka, vibracije i paljenja ekrana.",
+                        Text(t("U tom periodu nema obavijesti. Ujutro te u centru obavijesti čeka jedna obavijest s brojem novih mailova, bez zvuka, vibracije i paljenja ekrana."),
                             color = wm.fg, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
                 Divider()
-                ActionRow("Sistemske postavke obavijesti", "Ton, zaključani zaslon, točkica na ikoni",
+                ActionRow(t("Sistemske postavke obavijesti"), t("Ton, zaključani zaslon, točkica na ikoni"),
                     trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = wm.dim) }) {
                     ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName))
                 }
@@ -205,15 +208,15 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                     state.accounts.forEach { a -> store.updateAccount(a.id) { it.copy(notif = NotifMode.SYSTEM) } }
                     store.settings { it.copy(nightEnabled = false, nightFrom = 22 * 60, nightTo = 7 * 60) }
                 }.padding(14.dp), contentAlignment = Alignment.Center) {
-                    Text("Vrati obavijesti na zadano", color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(t("Vrati obavijesti na zadano"), color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
 
             // ---- Blokirani pošiljatelji ----
-            GroupTitle("Blokirani pošiljatelji")
+            GroupTitle(t("Blokirani pošiljatelji"))
             BoxedList {
                 val bl = state.settings.blocked
-                if (bl.isEmpty()) Text("Nitko nije blokiran. Pošiljatelja blokiraš dugim pritiskom na mail u listi ili preko tri crte u otvorenom mailu.",
+                if (bl.isEmpty()) Text(t("Nitko nije blokiran. Pošiljatelja blokiraš dugim pritiskom na mail u listi ili preko tri crte u otvorenom mailu."),
                     color = wm.dim, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
                 bl.forEachIndexed { i, b ->
                     if (i > 0) Divider()
@@ -221,12 +224,12 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                         leading = { Avatar(b.name.ifBlank { b.email }, wm.error, 36.dp) },
                         trailing = {
                             Box(Modifier.clip(RoundedCornerShape(10.dp)).background(mix(wm.card, wm.fg, 0.08f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text("Odblokiraj", color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(t("Odblokiraj"), color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                         }) { store.unblock(b.email) }
                 }
             }
-            if (state.settings.blocked.isNotEmpty()) Text("Odblokiranjem se njegovi razgovori vraćaju iz Neželjene pošte u Pristiglu.",
+            if (state.settings.blocked.isNotEmpty()) Text(t("Odblokiranjem se njegovi razgovori vraćaju iz Neželjene pošte u Pristiglu."),
                 color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
 
             Spacer(Modifier.height(20.dp))
@@ -235,10 +238,10 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             Box(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp)).background(dangerBg)
                 .clickable(role = Role.Button) { if (confirmReset) { store.resetSettings(); SyncWorker.schedule(ctx, store.value.settings); confirmReset = false } else confirmReset = true },
                 contentAlignment = Alignment.Center) {
-                Text(if (confirmReset) "Dodirni još jednom za potvrdu" else "Poništi sve postavke", color = wm.error,
+                Text(if (confirmReset) t("Dodirni još jednom za potvrdu") else t("Poništi sve postavke"), color = wm.error,
                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-            Text("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi, mailovi i blokirani ostaju.",
+            Text(t("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi, mailovi i blokirani ostaju."),
                 color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
             Spacer(Modifier.height(16.dp))
             Text("WeMail ${com.egredzija.wemail.BuildConfig.VERSION_NAME}", color = wm.dim, fontSize = 12.sp,

@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,23 +54,23 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     val canSend = to.isNotBlank()
 
     Column(Modifier.fillMaxSize().background(wm.view).imePadding()) {
-        HeaderBar("Novi mail",
-            start = { IconBtn(Icons.Filled.Close, "Odustani", onClick = back) },
+        HeaderBar(t("Novi mail"),
+            start = { IconBtn(Icons.Filled.Close, t("Odustani"), onClick = back) },
             end = {
                 Box(Modifier.padding(end = 4.dp).height(36.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (canSend) wm.accentFill else mix(wm.header, wm.fg, 0.12f))
                     .clickable(enabled = canSend) {
                         store.newConversation(acc.id, to.trim(), subject.trim(), body.trim())?.let { (cid, mid) ->
-                            Outbox.send(store, ctx, Outbox.Item(cid, mid, acc.id, acc.name, to.trim(), subject.trim().ifBlank { "(bez teme)" }, body.trim(), newConv = true))
+                            Outbox.send(store, ctx, Outbox.Item(cid, mid, acc.id, acc.name, to.trim(), subject.trim().ifBlank { t("(bez teme)") }, body.trim(), newConv = true))
                         }
                         back()
                     }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                    Text("Pošalji", color = if (canSend) Color.White else wm.dim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(t("Pošalji"), color = if (canSend) Color.White else wm.dim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             })
         Column(Modifier.padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().clickable { pickFrom = !pickFrom }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Od", color = wm.dim, fontSize = 14.sp, modifier = Modifier.width(52.dp))
+                Text(t("Od"), color = wm.dim, fontSize = 14.sp, modifier = Modifier.width(52.dp))
                 SolidBadge(acc.name, Color(acc.color), 22.dp)
                 Spacer(Modifier.width(8.dp))
                 Text("${acc.name} · ${acc.email}", color = wm.fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -83,17 +84,17 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 }
             }
             Divider()
-            Field("Za", to, { to = it })
+            Field(t("Za"), to, { to = it })
             Divider()
-            Field("Tema", subject, { subject = it }, bold = true)
+            Field(t("Tema"), subject, { subject = it }, bold = true)
             Divider()
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(18.dp)) {
-            if (body.isEmpty()) Text("Napiši poruku…", color = wm.dim, fontSize = 15.sp)
+            if (body.isEmpty()) Text(t("Napiši poruku…"), color = wm.dim, fontSize = 15.sp)
             BasicTextField(body, { body = it }, textStyle = TextStyle(color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp),
                 cursorBrush = SolidColor(wm.accentText), modifier = Modifier.fillMaxSize())
         }
-        Text("Mail se šalje preko Gmaila. 5 sekundi nakon slanja možeš ga poništiti.", color = wm.dim, fontSize = 12.sp,
+        Text(t("Mail se šalje preko Gmaila. 5 sekundi nakon slanja možeš ga poništiti."), color = wm.dim, fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(wm.header).padding(14.dp))
     }
 }

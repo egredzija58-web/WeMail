@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,41 +75,41 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
     val full = state.accounts.size >= MAX_ACCOUNTS && accId == null
 
     val start = rememberGoogleSignIn(sign) { picked, token ->
-        val email = runCatching { gmailProfileEmail(token) }.getOrElse { throw Exception("Gmail nije dostupan: ${it.message}") }
-        if (!email.equals(picked, true)) throw Exception("Google je vratio drugi račun ($email).")
+        val email = runCatching { gmailProfileEmail(token) }.getOrElse { throw Exception(t("Gmail nije dostupan: {0}", it.message)) }
+        if (!email.equals(picked, true)) throw Exception(t("Google je vratio drugi račun ({0}).", email))
         val existing = store.value.accounts.find { it.email.equals(email, true) }
         val acc = if (existing != null) {
             store.updateAccount(existing.id) { it.copy(needsAuth = false) }; existing
         } else {
             val color = ACCOUNT_COLORS.firstOrNull { c -> store.value.accounts.none { it.color == c } } ?: ACCOUNT_COLORS.first()
             val base = email.substringBefore("@").replaceFirstChar { it.uppercase() }.take(14)
-            store.addAccount(base, email, Provider.GMAIL, color) ?: throw Exception("Račun se ne može dodati.")
+            store.addAccount(base, email, Provider.GMAIL, color) ?: throw Exception(t("Račun se ne može dodati."))
         }
         accId = acc.id
         syncing = true
         try { MailSync.syncAccount(ctx.applicationContext, store, acc.id) }
-        catch (e: Exception) { sign.error = "Račun je dodan, ali prva sinkronizacija nije uspjela: ${e.message}" }
+        catch (e: Exception) { sign.error = t("Račun je dodan, ali prva sinkronizacija nije uspjela: {0}", e.message) }
         syncing = false
     }
 
     Column(Modifier.fillMaxSize().background(wm.bg).imePadding()) {
-        HeaderBar(if (accId == null) "Dodaj račun" else "Račun je dodan", "Gmail · Google prijava",
-            start = { if (!sign.busy) IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = back) })
+        HeaderBar(if (accId == null) t("Dodaj račun") else t("Račun je dodan"), t("Gmail · Google prijava"),
+            start = { if (!sign.busy) IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag"), onClick = back) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 full -> {
-                    Text("Dodano je najviše $MAX_ACCOUNTS računa.", color = wm.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("Ukloni jedan u Postavkama ako želiš dodati drugi.", color = wm.dim, fontSize = 14.sp)
-                    PillButton("Natrag", modifier = Modifier.fillMaxWidth(), onClick = back)
+                    Text(t("Dodano je najviše {0} računa.", MAX_ACCOUNTS), color = wm.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(t("Ukloni jedan u Postavkama ako želiš dodati drugi."), color = wm.dim, fontSize = 14.sp)
+                    PillButton(t("Natrag"), modifier = Modifier.fillMaxWidth(), onClick = back)
                 }
                 sign.busy || syncing -> {
                     Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         CircularProgressIndicator(color = wm.accentText)
-                        Text(if (syncing) "Preuzimanje mailova…" else "Prijava preko Googlea…", color = wm.fg, fontSize = 15.sp)
+                        Text(if (syncing) t("Preuzimanje mailova…") else t("Prijava preko Googlea…"), color = wm.fg, fontSize = 15.sp)
                     }
                 }
                 accId == null -> {
-                    Text("Odaberi vrstu računa (${state.accounts.size} od $MAX_ACCOUNTS)", color = wm.dim, fontSize = 13.sp)
+                    Text(t("Odaberi vrstu računa ({0} od {1})", state.accounts.size, MAX_ACCOUNTS), color = wm.dim, fontSize = 13.sp)
                     Provider.entries.forEach { p ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(wm.card)
@@ -125,8 +126,8 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
                         }
                     }
                     sign.error?.let { Text(it, color = wm.error, fontSize = 13.sp) }
-                    Text("Odabereš Google račun s telefona i Google te pita smije li WeMail čitati i slati mail. Lozinku upisuješ samo Googleu, nikad u WeMail. " +
-                        "Dok je aplikacija u testiranju, Google prikaže upozorenje „Google nije potvrdio ovu aplikaciju” → Nastavi.",
+                    Text(t("Odabereš Google račun s telefona i Google te pita smije li WeMail čitati i slati mail. Lozinku upisuješ samo Googleu, nikad u WeMail. ") +
+                        t("Dok je aplikacija u testiranju, Google prikaže upozorenje „Google nije potvrdio ovu aplikaciju” → Nastavi."),
                         color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 else -> {
@@ -137,12 +138,12 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(acc.email, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text("Gmail · ${state.conversations.count { it.accountId == acc.id }} razgovora preuzeto", color = wm.dim, fontSize = 12.sp)
+                                Text(t("Gmail · {0} razgovora preuzeto", state.conversations.count { it.accountId == acc.id }), color = wm.dim, fontSize = 12.sp)
                             }
                         }
                         sign.error?.let { Text(it, color = wm.error, fontSize = 13.sp) }
-                        Field("Naziv kartice na dnu", acc.name, KeyboardType.Text) { v -> store.updateAccount(acc.id) { it.copy(name = v) } }
-                        Text("Boja kartice", color = wm.dim, fontSize = 12.sp)
+                        Field(t("Naziv kartice na dnu"), acc.name, KeyboardType.Text) { v -> store.updateAccount(acc.id) { it.copy(name = v) } }
+                        Text(t("Boja kartice"), color = wm.dim, fontSize = 12.sp)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             ACCOUNT_COLORS.forEach { c ->
                                 Box(Modifier.size(34.dp).clip(CircleShape).border(2.dp, if (acc.color == c) wm.fg else Color.Transparent, CircleShape)
@@ -151,7 +152,7 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        PillButton("Gotovo", modifier = Modifier.fillMaxWidth(), onClick = back)
+                        PillButton(t("Gotovo"), modifier = Modifier.fillMaxWidth(), onClick = back)
                     }
                 }
             }
@@ -161,7 +162,7 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
 
 /** Gumb „Prijavi se ponovno” za račun kojem je istekla Google dozvola. */
 @Composable
-fun ReauthButton(store: Store, accountId: String, label: String = "Prijavi se ponovno") {
+fun ReauthButton(store: Store, accountId: String, label: String = t("Prijavi se ponovno")) {
     val ctx = LocalContext.current
     val sign = remember { GoogleSignInState() }
     val acc = store.value.accounts.find { it.id == accountId } ?: return
@@ -169,7 +170,7 @@ fun ReauthButton(store: Store, accountId: String, label: String = "Prijavi se po
         store.updateAccount(accountId) { it.copy(needsAuth = false) }
         runCatching { MailSync.syncAccount(ctx.applicationContext, store, accountId) }
     }
-    PillButton(if (sign.busy) "Prijava…" else label, enabled = !sign.busy) { start(acc.email) }
+    PillButton(if (sign.busy) t("Prijava…") else label, enabled = !sign.busy) { start(acc.email) }
     sign.error?.let { Text(it, color = LocalWm.current.error, fontSize = 12.sp) }
 }
 

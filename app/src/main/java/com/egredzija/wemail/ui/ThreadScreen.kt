@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -125,15 +126,15 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
 
     Box(Modifier.fillMaxSize().background(wm.view)) {
         Column(Modifier.fillMaxSize().imePadding()) {
-            HeaderBar(conv.subject, "${conv.messages.size} ${if (conv.messages.size == 1) "poruka" else "poruka"} · ${acc?.name ?: ""}",
-                start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag", onClick = back) },
-                end = { IconBtn(Icons.Outlined.Menu, "Izbornik razgovora") { menu = true } })
+            HeaderBar(conv.subject, t("{0} poruka · {1}", conv.messages.size, acc?.name ?: ""),
+                start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag"), onClick = back) },
+                end = { IconBtn(Icons.Outlined.Menu, t("Izbornik razgovora")) { menu = true } })
             // Poruke = stranica 0, Cijeli mailovi = stranica 1; povlačenje lijevo-desno mijenja prikaz.
             val pager = rememberPagerState(initialPage = if (chat) 0 else 1) { 2 }
             val pagerScope = rememberCoroutineScope()
             LaunchedEffect(pager.targetPage) { chat = pager.targetPage == 0 }
             Box(Modifier.fillMaxWidth().background(wm.bg).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
-                Segmented(listOf("chat" to "Poruke", "full" to "Cijeli mailovi"), if (chat) "chat" else "full") { v ->
+                Segmented(listOf("chat" to t("Poruke"), "full" to t("Cijeli mailovi")), if (chat) "chat" else "full") { v ->
                     pagerScope.launch { pager.animateScrollToPage(if (v == "chat") 0 else 1) }
                 }
             }
@@ -145,7 +146,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (isChat) item {
-                    Text("Dodirni ime za odgovor samo toj osobi · povuci lijevo za cijele mailove", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    Text(t("Dodirni ime za odgovor samo toj osobi · povuci lijevo za cijele mailove"), color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
                 itemsIndexed(conv.messages, key = { _, m -> m.id }) { i, m ->
@@ -159,13 +160,13 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             Row(Modifier.fillMaxWidth().background(wm.header).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(mix(wm.header, wm.fg, 0.08f)).padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart) {
-                    if (draft.isEmpty()) Text("Odgovori svima…", color = wm.dim, fontSize = 15.sp)
+                    if (draft.isEmpty()) Text(t("Odgovori svima…"), color = wm.dim, fontSize = 15.sp)
                     BasicTextField(draft, { draft = it }, textStyle = TextStyle(color = wm.fg, fontSize = 15.sp), cursorBrush = SolidColor(wm.accentText),
                         modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(44.dp).clip(CircleShape).background(if (draft.isBlank()) mix(wm.header, wm.fg, 0.12f) else wm.accentFill)
-                    .clickable(enabled = draft.isNotBlank(), onClickLabel = "Pošalji odgovor svima") {
+                    .clickable(enabled = draft.isNotBlank(), onClickLabel = t("Pošalji odgovor svima")) {
                         val text = draft.trim()
                         store.reply(conv.id, text)?.let { mid ->
                             Outbox.send(store, ctx, Outbox.Item(conv.id, mid, conv.accountId, acc?.name ?: "",
@@ -174,7 +175,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                         draft = ""
                     },
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Outlined.Send, "Pošalji", tint = if (draft.isBlank()) wm.dim else Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.AutoMirrored.Outlined.Send, t("Pošalji"), tint = if (draft.isBlank()) wm.dim else Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -195,7 +196,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             val shownMsg = single?.let { conv.messages.getOrNull(it) } ?: conv.last
             WmSheet(onDismiss = { menu = false }) { close ->
             ConvMenu(conv, store,
-                title = if (single != null) "Mail ${single!! + 1} od ${conv.messages.size} · ${conv.subject}" else conv.subject,
+                title = if (single != null) t("Mail {0} od {1} · {2}", single!! + 1, conv.messages.size, conv.subject) else conv.subject,
                 onClose = { close {} },
                 onResult = { r ->
                     close {
@@ -203,9 +204,9 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                         is MenuResult.Deleted -> store.deleteConv(conv.id) // zaslon se sam zatvori kad razgovora nema
                         is MenuResult.Moved, is MenuResult.Blocked, MenuResult.Unread -> {
                             val msg = when (r) {
-                                is MenuResult.Moved -> "Premješteno: ${FOLDERS.find { it.first == r.folder }?.second ?: r.folder}"
-                                is MenuResult.Blocked -> "Blokiran: ${r.person.name}"
-                                else -> "Označeno kao nepročitano"
+                                is MenuResult.Moved -> t("Premješteno: {0}", FOLDERS.find { it.first == r.folder }?.second ?: r.folder)
+                                is MenuResult.Blocked -> t("Blokiran: {0}", r.person.name)
+                                else -> t("Označeno kao nepročitano")
                             }
                             Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
                             back()
@@ -214,16 +215,16 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                     }
                 },
                 extra = {
-                    if (!shownMsg.mine) MenuItem(Icons.AutoMirrored.Outlined.Reply, "Odgovori: ${shownMsg.from.name}", wm.fg) {
+                    if (!shownMsg.mine) MenuItem(Icons.AutoMirrored.Outlined.Reply, t("Odgovori: {0}", shownMsg.from.name), wm.fg) {
                         close { push(Screen.Compose(conv.accountId, shownMsg.from.email, "Re: " + conv.subject)) }
                     }
-                    MenuItem(Icons.AutoMirrored.Outlined.Forward, "Proslijedi", wm.fg) {
+                    MenuItem(Icons.AutoMirrored.Outlined.Forward, t("Proslijedi"), wm.fg) {
                         close { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, shownMsg.body)) }
                     }
-                    MenuItem(Icons.Outlined.ContentCopy, "Kopiraj tekst maila", wm.fg) {
+                    MenuItem(Icons.Outlined.ContentCopy, t("Kopiraj tekst maila"), wm.fg) {
                         val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
                         cm?.setPrimaryClip(android.content.ClipData.newPlainText(conv.subject, shownMsg.body))
-                        close { if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, "Tekst je kopiran", Toast.LENGTH_SHORT).show() }
+                        close { if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, t("Tekst je kopiran"), Toast.LENGTH_SHORT).show() }
                     }
                 })
             }
@@ -233,16 +234,16 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             WmSheet(onDismiss = { askFor = null }) { close ->
                 Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Avatar(p.name, Color(p.color), 48.dp)
-                    Text("Odgovoriti samo: ${p.name}?", color = wm.fg, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                    Text("Otvara se novi razgovor samo s ovom osobom. Ostali sudionici ga neće vidjeti.", color = wm.dim, fontSize = 13.sp,
+                    Text(t("Odgovoriti samo: {0}?", p.name), color = wm.fg, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                    Text(t("Otvara se novi razgovor samo s ovom osobom. Ostali sudionici ga neće vidjeti."), color = wm.dim, fontSize = 13.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(4.dp))
-                    PillButton("Novi razgovor samo s ovom osobom", modifier = Modifier.fillMaxWidth()) {
+                    PillButton(t("Novi razgovor samo s ovom osobom"), modifier = Modifier.fillMaxWidth()) {
                         close { push(Screen.Compose(conv.accountId, p.email, conv.subject)) }
                     }
-                    PillButton("Odgovori svima u razgovoru", primary = false, modifier = Modifier.fillMaxWidth()) { close {} }
+                    PillButton(t("Odgovori svima u razgovoru"), primary = false, modifier = Modifier.fillMaxWidth()) { close {} }
                     Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).clickable { close {} }, contentAlignment = Alignment.Center) {
-                        Text("Odustani", color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(t("Odustani"), color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -253,7 +254,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
 @Composable
 private fun AttRow(a: Attachment, bg: Color, onClick: () -> Unit) {
     val wm = LocalWm.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClickLabel = "Otvori ${a.name}", onClick = onClick).padding(8.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClickLabel = t("Otvori {0}", a.name), onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(badgeColor(a.kind))), contentAlignment = Alignment.Center) {
             Text(if (a.remoteId.isNotEmpty()) a.name.substringAfterLast('.', "").uppercase().take(4).ifEmpty { "DAT" } else a.kind.ext, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
@@ -271,9 +272,9 @@ private fun badgeColor(k: AttKind) = when (k) {
     AttKind.DOC -> 0xFF1C71D8; AttKind.SHEET -> 0xFF26A269; AttKind.ZIP -> 0xFF77767B; AttKind.FILE -> 0xFF6F8396
 }
 
-private fun metaOf(a: Attachment) = if (a.remoteId.isNotEmpty()) "${a.name.substringAfterLast('.', "datoteka").uppercase()} · ${a.size}" else when (a.kind) {
-    AttKind.PDF -> "PDF · ${a.pages.size} str. · ${a.size}"
-    AttKind.VIDEO -> "Video · ${a.duration} · ${a.size}"
+private fun metaOf(a: Attachment) = if (a.remoteId.isNotEmpty()) "${a.name.substringAfterLast('.', t("datoteka")).uppercase()} · ${a.size}" else when (a.kind) {
+    AttKind.PDF -> t("PDF · {0} str. · {1}", a.pages.size, a.size)
+    AttKind.VIDEO -> t("Video · {0} · {1}", a.duration, a.size)
     else -> "${a.kind.ext} · ${a.size}"
 }
 
@@ -308,7 +309,7 @@ private fun MediaGrid(m: Message, cols: Int, onAtt: (Int) -> Unit) {
         items.chunked(cols).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { (i, a) ->
-                    Box(Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Otvori ${a.name}") { onAtt(i) }) {
+                    Box(Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t("Otvori {0}", a.name)) { onAtt(i) }) {
                         FakePicture(a, Modifier.fillMaxSize())
                         if (a.kind == AttKind.VIDEO) {
                             Box(Modifier.align(Alignment.Center).size(36.dp).clip(CircleShape).background(Color(0x99000000)), contentAlignment = Alignment.Center) {
@@ -332,7 +333,7 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
     val bubble = if (m.mine) wm.soft(wm.accent, threadBg) else if (wm.dark) mix(wm.view, Color.White, 0.1f) else Color.White
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
         if (!m.mine) {
-            Box(Modifier.clip(CircleShape).clickable(onClickLabel = "Odgovori samo osobi ${m.from.name}", onClick = onName)) { Avatar(m.from.name, Color(m.from.color), 34.dp) }
+            Box(Modifier.clip(CircleShape).clickable(onClickLabel = t("Odgovori samo osobi {0}", m.from.name), onClick = onName)) { Avatar(m.from.name, Color(m.from.color), 34.dp) }
             Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.widthIn(max = 290.dp), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
@@ -343,7 +344,7 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
             Column(Modifier.graphicsLayer { alpha = if (m.mine && m.status == "sending") 0.7f else 1f }.clip(shape)
                 .background(if (failed) mix(threadBg, wm.error, 0.18f) else bubble)
                 .then(if (failed) Modifier.border(1.5.dp, wm.error, shape) else Modifier)
-                .clickable(onClickLabel = if (failed) "Pošalji ponovno" else "Otvori cijeli mail", onClick = onOpen)) {
+                .clickable(onClickLabel = if (failed) t("Pošalji ponovno") else t("Otvori cijeli mail"), onClick = onOpen)) {
                 LinkText(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 21.sp,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 6.dp))
                 Box(Modifier.padding(horizontal = 6.dp)) { MediaGrid(m, 2, onAtt) }
@@ -362,13 +363,13 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
 private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (Int) -> Unit, onQuote: (() -> Unit)?) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(wm.card).border(1.dp, wm.border, RoundedCornerShape(12.dp))
-        .clickable(onClickLabel = "Otvori cijeli mail", onClick = onOpen)) {
+        .clickable(onClickLabel = t("Otvori cijeli mail"), onClick = onOpen)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onName).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(m.from.name, Color(m.from.color), 36.dp)
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text(m.from.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(if (m.mine) t("Ja") else m.from.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(m.from.email + " → " + m.to.joinToString(", "), color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -391,10 +392,10 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
 private fun Quote(m: Message, onClick: (() -> Unit)?) {
     val wm = LocalWm.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(mix(wm.card, wm.fg, 0.05f))
-        .then(if (onClick != null) Modifier.clickable(onClickLabel = "Otvori mail koji je citiran", onClick = onClick) else Modifier)
+        .then(if (onClick != null) Modifier.clickable(onClickLabel = t("Otvori mail koji je citiran"), onClick = onClick) else Modifier)
         .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("${m.quoteFrom} je napisao/la:", color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("{0} je napisao/la:", m.quoteFrom), color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(m.quote, color = wm.dim, fontSize = 13.sp, lineHeight = 19.sp)
         }
         if (onClick != null) {
@@ -419,14 +420,14 @@ private fun quotedIndex(conv: Conversation, idx: Int): Int? {
 private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> Unit, onQuote: (() -> Unit)?, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxSize().background(wm.view).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
-        HeaderBar(conv.subject, "Mail ${idx + 1} od ${conv.messages.size}", start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Natrag na razgovor", onClick = onBack) },
-            end = { IconBtn(Icons.Outlined.Menu, "Izbornik maila", onClick = onMenu) })
+        HeaderBar(conv.subject, t("Mail {0} od {1}", idx + 1, conv.messages.size), start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag na razgovor"), onClick = onBack) },
+            end = { IconBtn(Icons.Outlined.Menu, t("Izbornik maila"), onClick = onMenu) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onName).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(m.from.name, Color(m.from.color), 44.dp)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(m.from.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (m.mine) t("Ja") else m.from.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(m.from.email, color = wm.dim, fontSize = 12.sp)
                     Text("→ " + m.to.joinToString(", ") + " · " + clockLabel(m.time), color = wm.dim, fontSize = 12.sp)
                 }
@@ -438,8 +439,8 @@ private fun SingleMail(conv: Conversation, m: Message, idx: Int, onBack: () -> U
             m.attachments.withIndex().filter { !isMedia(it.value) }.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
         }
         Row(Modifier.fillMaxWidth().background(wm.header).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton("Odgovori", modifier = Modifier.weight(1f), onClick = onReply)
-            PillButton("Proslijedi", primary = false, modifier = Modifier.weight(1f), onClick = onForward)
+            PillButton(t("Odgovori"), modifier = Modifier.weight(1f), onClick = onReply)
+            PillButton(t("Proslijedi"), primary = false, modifier = Modifier.weight(1f), onClick = onForward)
         }
     }
 }
@@ -472,13 +473,13 @@ private fun AttachmentViewer(m: Message, index: Int, onIndex: (Int) -> Unit, onC
                     Box(Modifier.fillMaxWidth().aspectRatio(160f / 110f).clickable { playing = !playing }) {
                         FakePicture(a, Modifier.fillMaxSize())
                         if (!playing) Box(Modifier.align(Alignment.Center).size(64.dp).clip(CircleShape).background(Color(0x99000000)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.PlayArrow, "Pusti", tint = Color.White, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Outlined.PlayArrow, t("Pusti"), tint = Color.White, modifier = Modifier.size(30.dp))
                         }
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x24FFFFFF)).clickable { if (pos >= durS) pos = 0f; playing = !playing }, contentAlignment = Alignment.Center) {
-                            Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (playing) "Pauziraj" else "Pusti", tint = Color.White)
+                            Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (playing) t("Pauziraj") else t("Pusti"), tint = Color.White)
                         }
                         Spacer(Modifier.width(10.dp))
                         Text("%d:%02d".format(pos.toInt() / 60, pos.toInt() % 60), color = Color(0xFFDEDDDA), fontSize = 12.sp)
@@ -509,7 +510,7 @@ private fun AttachmentViewer(m: Message, index: Int, onIndex: (Int) -> Unit, onC
                     }
                 }
                 AttKind.PDF -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    a.pages.ifEmpty { listOf("Dokument") }.forEachIndexed { i, title ->
+                    a.pages.ifEmpty { listOf(t("Dokument")) }.forEachIndexed { i, title ->
                         Column(Modifier.fillMaxWidth().aspectRatio(210f / 297f).clip(RoundedCornerShape(4.dp)).background(Color.White).padding(22.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text(title, color = Color(0xFF241F31), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
@@ -528,27 +529,27 @@ private fun AttachmentViewer(m: Message, index: Int, onIndex: (Int) -> Unit, onC
                     Text(a.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
                         when (a.kind) {
-                            AttKind.SHEET -> "Tablice se otvaraju u aplikaciji za tablice, npr. LibreOffice ili Google tablice."
-                            AttKind.DOC -> "Dokumenti se otvaraju u aplikaciji za tekst, npr. LibreOffice ili Google dokumenti."
-                            else -> "Arhivu WeMail ne raspakirava. Možeš je otvoriti u upravitelju datoteka."
+                            AttKind.SHEET -> t("Tablice se otvaraju u aplikaciji za tablice, npr. LibreOffice ili Google tablice.")
+                            AttKind.DOC -> t("Dokumenti se otvaraju u aplikaciji za tekst, npr. LibreOffice ili Google dokumenti.")
+                            else -> t("Arhivu WeMail ne raspakirava. Možeš je otvoriti u upravitelju datoteka.")
                         }, color = Color(0xFFC0BFBC), fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    PillButton(if (a.kind == AttKind.ZIP) "Otvori u upravitelju datoteka" else "Otvori u drugoj aplikaciji", modifier = Modifier.fillMaxWidth()) {
-                        Toast.makeText(ctx, "Testna verzija: lažna datoteka se ne može otvoriti", Toast.LENGTH_SHORT).show()
+                    PillButton(if (a.kind == AttKind.ZIP) t("Otvori u upravitelju datoteka") else t("Otvori u drugoj aplikaciji"), modifier = Modifier.fillMaxWidth()) {
+                        Toast.makeText(ctx, t("Testna verzija: lažna datoteka se ne može otvoriti"), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().background(Color(0x59000000)).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            val toast = { Toast.makeText(ctx, "Testna verzija: nema prave datoteke", Toast.LENGTH_SHORT).show() }
-            ViewerBtn(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Prethodni prilog", enabled = index > 0) { onIndex(index - 1) }
-            ViewerBtn(Icons.Outlined.Share, "Podijeli") { toast() }
-            Box(Modifier.size(60.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = "Zatvori pregled", onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, "Zatvori pregled", tint = Color.Black)
+            val toast = { Toast.makeText(ctx, t("Testna verzija: nema prave datoteke"), Toast.LENGTH_SHORT).show() }
+            ViewerBtn(Icons.AutoMirrored.Filled.KeyboardArrowLeft, t("Prethodni prilog"), enabled = index > 0) { onIndex(index - 1) }
+            ViewerBtn(Icons.Outlined.Share, t("Podijeli")) { toast() }
+            Box(Modifier.size(60.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = t("Zatvori pregled"), onClick = onClose), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, t("Zatvori pregled"), tint = Color.Black)
             }
-            ViewerBtn(Icons.Outlined.Download, "Spremi na uređaj") { toast() }
-            ViewerBtn(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Sljedeći prilog", enabled = index < m.attachments.size - 1) { onIndex(index + 1) }
+            ViewerBtn(Icons.Outlined.Download, t("Spremi na uređaj")) { toast() }
+            ViewerBtn(Icons.AutoMirrored.Filled.KeyboardArrowRight, t("Sljedeći prilog"), enabled = index < m.attachments.size - 1) { onIndex(index + 1) }
         }
     }
 }
@@ -570,17 +571,17 @@ private fun SendStatus(m: Message, modifier: Modifier = Modifier) {
             "sending" -> {
                 androidx.compose.material3.CircularProgressIndicator(Modifier.size(11.dp), color = wm.accentText, strokeWidth = 1.8.dp)
                 Spacer(Modifier.width(5.dp))
-                Text("Šalje se…", color = wm.dim, fontSize = 12.sp)
+                Text(t("Šalje se…"), color = wm.dim, fontSize = 12.sp)
             }
             "failed" -> {
                 Icon(Icons.Filled.PriorityHigh, null, tint = wm.error, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Nije poslano · dodirni za ponovno", color = wm.error, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(t("Nije poslano · dodirni za ponovno"), color = wm.error, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             else -> {
                 Icon(Icons.Filled.Check, null, tint = wm.success, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Poslano", color = wm.success, fontSize = 12.sp)
+                Text(t("Poslano"), color = wm.success, fontSize = 12.sp)
             }
         }
     }

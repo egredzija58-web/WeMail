@@ -1,5 +1,6 @@
 package com.egredzija.wemail.mail
 
+import com.egredzija.wemail.i18n.t
 import android.content.Context
 import android.content.Intent
 import android.text.Html
@@ -30,7 +31,7 @@ import java.nio.charset.Charset
 import java.util.Locale
 
 class HttpError(val code: Int, msg: String) : IOException(msg)
-class NeedsAuth(val email: String) : IOException("Google traži ponovnu prijavu za $email")
+class NeedsAuth(val email: String) : IOException(t("Google traži ponovnu prijavu za {0}", email))
 
 /** Gmail REST API (https://gmail.googleapis.com/gmail/v1). Sve metode su blokirajuće, samo na IO niti. */
 class GmailApi(private val token: String) {
@@ -175,8 +176,8 @@ object GmailParse {
     }
 
     /** null = razgovor je u Smeću ili prazan. */
-    fun conversation(acc: Account, t: JSONObject): Conversation? {
-        val msgs = t.optJSONArray("messages") ?: return null
+    fun conversation(acc: Account, th: JSONObject): Conversation? {
+        val msgs = th.optJSONArray("messages") ?: return null
         val labels = mutableSetOf<String>()
         val out = mutableListOf<Message>()
         var subject = ""
@@ -206,13 +207,13 @@ object GmailParse {
             out.all { it.mine } -> "sent"
             else -> "archive"
         }
-        val tid = t.getString("id")
+        val tid = th.getString("id")
         val others = out.filter { !it.mine }.map { it.from.email.lowercase() }.toSet() +
             out.flatMap { it.to }.map { it.lowercase() }.filter { it != acc.email.lowercase() }
         return Conversation(
-            id = "${acc.id}:$tid", accountId = acc.id, subject = subject.ifBlank { "(bez teme)" }, folder = folder,
+            id = "${acc.id}:$tid", accountId = acc.id, subject = subject.ifBlank { t("(bez teme)") }, folder = folder,
             messages = out.sortedBy { it.time }, unread = "UNREAD" in labels, group = others.size > 1,
-            remote = tid, hist = t.optString("historyId")
+            remote = tid, hist = th.optString("historyId")
         )
     }
 }
@@ -222,13 +223,13 @@ object MailSync {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun token(ctx: Context, store: Store, acc: Account): String {
-        val t = runCatching { GoogleAuth.tokenBlocking(ctx, acc.email) }.getOrElse { throw IOException("Nema veze s Googleom", it) }
-        if (t == null) {
+        val tok = runCatching { GoogleAuth.tokenBlocking(ctx, acc.email) }.getOrElse { throw IOException(t("Nema veze s Googleom"), it) }
+        if (tok == null) {
             store.updateAccount(acc.id) { it.copy(needsAuth = true) }
             throw NeedsAuth(acc.email)
         }
         if (acc.needsAuth) store.updateAccount(acc.id) { it.copy(needsAuth = false) }
-        return t
+        return tok
     }
 
     /**
@@ -276,9 +277,9 @@ object MailSync {
 
     /** Šalje moju poruku [msgId] iz razgovora [convId]. Baca iznimku ako ne uspije. */
     suspend fun send(ctx: Context, store: Store, convId: String, msgId: String) = withContext(Dispatchers.IO) {
-        val c = store.value.conversations.find { it.id == convId } ?: throw IOException("Razgovor ne postoji")
-        val m = c.messages.find { it.id == msgId } ?: throw IOException("Poruka ne postoji")
-        val acc = store.value.accounts.find { it.id == c.accountId } ?: throw IOException("Račun ne postoji")
+        val c = store.value.conversations.find { it.id == convId } ?: throw IOException(t("Razgovor ne postoji"))
+        val m = c.messages.find { it.id == msgId } ?: throw IOException(t("Poruka ne postoji"))
+        val acc = store.value.accounts.find { it.id == c.accountId } ?: throw IOException(t("Račun ne postoji"))
         val api = GmailApi(token(ctx, store, acc))
         val me = acc.email.lowercase()
         val earlier = c.messages.filter { it.id != msgId && it.status == "sent" }
@@ -291,7 +292,7 @@ object MailSync {
                 .filter { it.lowercase() != me && it.lowercase() !in main.map { x -> x.lowercase() } }.distinctBy { it.lowercase() }
             Triple(main, rest, if (c.subject.startsWith("Re:", true)) c.subject else "Re: " + c.subject)
         }
-        if (to.isEmpty()) throw IOException("Nema primatelja")
+        if (to.isEmpty()) throw IOException(t("Nema primatelja"))
         val replyTo = earlier.lastOrNull { it.rfcId.isNotEmpty() }?.rfcId
         val (newId, threadId) = api.send(mime(acc.email, to, cc, subject, m.body, replyTo), c.remote.ifEmpty { null })
         store.updateConv(convId) { cv ->
@@ -303,7 +304,7 @@ object MailSync {
     /** Preuzme privitak i otvori ga u vanjskoj aplikaciji. */
     fun openAttachment(ctx: Context, store: Store, accountId: String, a: Attachment) {
         val acc = store.value.accounts.find { it.id == accountId } ?: return
-        Toast.makeText(ctx, "Preuzimanje: ${a.name}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, t("Preuzimanje: {0}", a.name), Toast.LENGTH_SHORT).show()
         io.launch {
             val res = runCatching {
                 val dir = File(ctx.cacheDir, "att/${a.remoteMsg}").apply { mkdirs() }
@@ -317,8 +318,8 @@ object MailSync {
                     val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.mime.ifEmpty { "application/octet-stream" })
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { ctx.startActivity(Intent.createChooser(i, a.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        .onFailure { Toast.makeText(ctx, "Nema aplikacije za ovu datoteku", Toast.LENGTH_SHORT).show() }
-                }.onFailure { Toast.makeText(ctx, "Preuzimanje nije uspjelo: ${it.message}", Toast.LENGTH_LONG).show() }
+                        .onFailure { Toast.makeText(ctx, t("Nema aplikacije za ovu datoteku"), Toast.LENGTH_SHORT).show() }
+                }.onFailure { Toast.makeText(ctx, t("Preuzimanje nije uspjelo: {0}", it.message), Toast.LENGTH_LONG).show() }
             }
         }
     }
@@ -330,7 +331,7 @@ object MailSync {
             val acc = store.value.accounts.find { it.id == c.accountId } ?: return
             io.launch {
                 runCatching { f(GmailApi(token(ctx, store, acc))) }.onFailure { e ->
-                    withContext(Dispatchers.Main) { Toast.makeText(ctx, "Gmail: ${e.message}", Toast.LENGTH_SHORT).show() }
+                    withContext(Dispatchers.Main) { Toast.makeText(ctx, t("Gmail: {0}", e.message), Toast.LENGTH_SHORT).show() }
                 }
             }
         }

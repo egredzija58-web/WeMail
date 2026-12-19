@@ -1,0 +1,177 @@
+package com.egredzija.wemail
+
+import android.Manifest
+import android.graphics.Bitmap
+import android.util.Base64
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import com.egredzija.wemail.data.Account
+import com.egredzija.wemail.data.AttKind
+import com.egredzija.wemail.data.Attachment
+import com.egredzija.wemail.data.Conversation
+import com.egredzija.wemail.data.Message
+import com.egredzija.wemail.data.Person
+import com.egredzija.wemail.data.Provider
+import com.egredzija.wemail.mail.GmailParse
+import com.egredzija.wemail.ui.MainActivity
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Prolazi glavne ekrane bez mreže (račun i mailovi su ubačeni izravno) i sprema snimke zaslona. */
+@RunWith(AndroidJUnit4::class)
+class SmokeTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val notif: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+
+    private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WeMailApp
+    private val shots get() = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        Thread.sleep(400)
+        val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+        File(shots, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun waitText(text: String, ms: Long = 8000) =
+        compose.waitUntil(ms) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun reset(lang: String = "hr") {
+        app.store.update { it.copy(accounts = emptyList(), conversations = emptyList(),
+            settings = it.settings.copy(syncOnLaunch = false, syncMinutes = 0, lang = lang, blocked = emptyList())) }
+    }
+
+    private fun seed() {
+        val acc = Account("t1", "Osobni", "ja@gmail.com", Provider.GMAIL, 0xFFE95420)
+        val me = Person("Ja", acc.email, 0xFF3584E4)
+        val ana = Person("Ana Kovač", "ana@example.com", 0xFF9141AC)
+        val ivo = Person("Ivo Horvat", "ivo@example.com", 0xFF2190A4)
+        val now = System.currentTimeMillis()
+        fun msg(id: String, p: Person, mine: Boolean, min: Int, body: String, att: List<Attachment> = emptyList(), q: String = "", qf: String = "") =
+            Message(id, p, mine, listOf("x@example.com"), now - min * 60_000L, body, quote = q, quoteFrom = qf, attachments = att)
+        val convs = listOf(
+            Conversation("c1", acc.id, "Sastanak u ponedjeljak", "inbox", listOf(
+                msg("m1", ana, false, 90, "Može li sastanak u 9? Detalji: https://example.com/plan"),
+                msg("m2", me, true, 60, "Može, vidimo se.", q = "Može li sastanak u 9?", qf = "Ana Kovač"),
+                msg("m3", ivo, false, 10, "I ja dolazim.", att = listOf(Attachment("plan.pdf", AttKind.PDF, "120 KB", remoteMsg = "m3", remoteId = "a1", mime = "application/pdf")))
+            ), unread = true, group = true, remote = "r1"),
+            Conversation("c2", acc.id, "Račun za studeni", "inbox", listOf(msg("m4", ivo, false, 300, "Račun je u prilogu.")), unread = false, remote = "r2"),
+            Conversation("c3", acc.id, "Arhivirano", "archive", listOf(msg("m5", ana, false, 3000, "Staro.")), unread = false, remote = "r3")
+        )
+        app.store.update { it.copy(accounts = listOf(acc), conversations = convs) }
+    }
+
+    @Before fun clearShots() { shots.listFiles()?.forEach { if (it.name.startsWith("x")) it.delete() } }
+
+    @Test fun t1_emptyStartAndAddAccount() {
+        reset()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(2200) // početni zaslon
+            waitText("Dobro došao u WeMail")
+            shot("01_prazno")
+            compose.onNodeWithText("Dodaj račun").performClick()
+            waitText("Odaberi vrstu računa")
+            shot("02_dodaj_racun")
+            compose.onNodeWithText("Uskoro", substring = true, useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test fun t2_inboxThreadMenuSettings() {
+        reset(); seed()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(2200) // početni zaslon
+            waitText("Sastanak u ponedjeljak")
+            waitText("Nepročitani")
+            shot("03_lista")
+            compose.onNodeWithText("Račun za studeni").performTouchInput { longClick() }
+            waitText("Premjesti u mapu")
+            shot("04_izbornik")
+            compose.onNodeWithText("Premjesti u mapu").performClick()
+            waitText("Neželjena pošta")
+            shot("05_mape")
+            androidx.test.espresso.Espresso.pressBack()
+            compose.waitForIdle()
+            compose.onNodeWithText("Sastanak u ponedjeljak").performClick()
+            waitText("Poruke")
+            shot("06_razgovor_poruke")
+            assertTrue("otvaranje označi pročitano", app.store.value.conversations.first { it.id == "c1" }.unread.not())
+            compose.onNodeWithText("Cijeli mailovi").performClick()
+            waitText("je napisao/la")
+            shot("07_razgovor_cijeli")
+            compose.onNodeWithContentDescription("Izbornik razgovora").performClick()
+            waitText("Kopiraj tekst maila")
+            shot("08_izbornik_maila")
+            androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
+            compose.waitForIdle()
+            waitText("Pročitani")
+            compose.onNodeWithContentDescription("Mape i računi").performClick()
+            waitText("Postavke")
+            shot("09_mape_izbornik")
+            compose.onNodeWithText("Postavke").performClick()
+            waitText("Jezik")
+            shot("10_postavke")
+            compose.onNodeWithText("English").performClick()
+            waitText("Language")
+            shot("11_postavke_en")
+            compose.onAllNodesWithText("Blocked senders", substring = true).fetchSemanticsNodes().isNotEmpty().let { assertTrue(it) }
+            androidx.test.espresso.Espresso.pressBack()
+            waitText("Unread")
+            shot("12_lista_en")
+            compose.onNodeWithText("New mail").performClick()
+            waitText("Subject")
+            shot("13_novi_mail_en")
+        }
+        assertEquals("en", app.store.value.settings.lang)
+        reset("hr")
+    }
+
+    @Test fun t3_gmailParse() {
+        fun b64(s: String) = Base64.encodeToString(s.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP)
+        fun hdr(vararg p: Pair<String, String>) = JSONArray().apply { p.forEach { put(JSONObject().put("name", it.first).put("value", it.second)) } }
+        val m1 = JSONObject().put("id", "g1").put("internalDate", "1700000000000").put("labelIds", JSONArray(listOf("INBOX", "UNREAD")))
+            .put("payload", JSONObject().put("mimeType", "multipart/mixed").put("headers", hdr("From" to "Ana Kovač <ana@example.com>", "To" to "ja@gmail.com", "Subject" to "Pozdrav", "Message-ID" to "<a1@x>"))
+                .put("parts", JSONArray()
+                    .put(JSONObject().put("mimeType", "multipart/alternative").put("parts", JSONArray()
+                        .put(JSONObject().put("mimeType", "text/html").put("filename", "").put("body", JSONObject().put("data", b64("<p>Bok <b>Ivo</b>,</p><p>evo plana.</p>"))))))
+                    .put(JSONObject().put("mimeType", "application/pdf").put("filename", "plan.pdf").put("body", JSONObject().put("attachmentId", "att1").put("size", 2048)))))
+        val m2 = JSONObject().put("id", "g2").put("internalDate", "1700000600000").put("labelIds", JSONArray(listOf("SENT")))
+            .put("payload", JSONObject().put("mimeType", "text/plain").put("headers", hdr("From" to "ja@gmail.com", "To" to "ana@example.com", "Subject" to "Re: Pozdrav"))
+                .put("body", JSONObject().put("data", b64("Hvala!\n\nDana 1. 1. Ana Kovač je napisao/la:\n> Bok Ivo"))))
+        val th = JSONObject().put("id", "T1").put("historyId", "55").put("messages", JSONArray().put(m1).put(m2))
+        val acc = Account("a", "Osobni", "ja@gmail.com", Provider.GMAIL, 0)
+        val c = GmailParse.conversation(acc, th)
+        assertNotNull(c); c!!
+        assertEquals("a:T1", c.id); assertEquals("inbox", c.folder); assertTrue(c.unread); assertEquals("Pozdrav", c.subject)
+        assertEquals(2, c.messages.size)
+        assertEquals("Ana Kovač", c.messages[0].from.name)
+        assertTrue(c.messages[0].body, c.messages[0].body.contains("Bok Ivo"))
+        assertEquals("plan.pdf", c.messages[0].attachments.single().name)
+        assertEquals("<a1@x>", c.messages[0].rfcId)
+        assertTrue(c.messages[1].mine)
+        assertEquals("Hvala!", c.messages[1].body)
+        assertTrue(c.messages[1].quote.contains("Bok Ivo"))
+    }
+}

@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -26,7 +27,7 @@ fun openExternal(ctx: Context, url: String) {
     try {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(ctx, "Nema aplikacije koja može otvoriti ovu poveznicu", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, t("Nema aplikacije koja može otvoriti ovu poveznicu"), Toast.LENGTH_SHORT).show()
     }
 }
 

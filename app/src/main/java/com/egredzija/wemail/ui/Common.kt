@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -139,16 +140,16 @@ class SyncController(private val store: Store, private val ctx: android.content.
                 try {
                     com.egredzija.wemail.mail.MailSync.syncAccount(ctx, store, id)
                 } catch (e: com.egredzija.wemail.mail.NeedsAuth) {
-                    errors += "$name: potrebna je ponovna prijava"
+                    errors += t("{0}: potrebna je ponovna prijava", name)
                 } catch (e: Exception) {
-                    errors += "$name: ${e.message ?: "greška"}"
+                    errors += t("{0}: {1}", name, e.message ?: t("greška"))
                 }
                 done.add(id)
             }
-            if (errors.isNotEmpty()) android.widget.Toast.makeText(ctx, "Sinkronizacija nije uspjela\n" + errors.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
+            if (errors.isNotEmpty()) android.widget.Toast.makeText(ctx, t("Sinkronizacija nije uspjela\n") + errors.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
             delay(250)
             running = false
-            syncedLabel = if (accountId == null) "Svi računi" else store.value.accounts.find { it.id == accountId }?.name
+            syncedLabel = if (accountId == null) t("Svi računi") else store.value.accounts.find { it.id == accountId }?.name
             if (popup) { popupDone = true; delay(1600); popup = false; popupDone = false }
             delay(1000)
             syncedLabel = null
@@ -156,18 +157,20 @@ class SyncController(private val store: Store, private val ctx: android.content.
     }
 }
 
-fun timeLabel(t: Long): String {
+fun timeLabel(time: Long): String {
     val z = ZoneId.systemDefault()
-    val d = Instant.ofEpochMilli(t).atZone(z)
+    val d = Instant.ofEpochMilli(time).atZone(z)
     val today = LocalDate.now(z)
     return when (d.toLocalDate()) {
         today -> d.format(DateTimeFormatter.ofPattern("HH:mm"))
-        today.minusDays(1) -> "Jučer"
+        today.minusDays(1) -> t("Jučer")
         else -> d.format(DateTimeFormatter.ofPattern("d. M."))
     }
 }
 
-fun clockLabel(t: Long): String = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. M. 'u' HH:mm"))
+fun clockLabel(time: Long): String = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(
+    if (com.egredzija.wemail.i18n.I18n.lang == "en") DateTimeFormatter.ofPattern("d MMM 'at' HH:mm", java.util.Locale.ENGLISH)
+    else DateTimeFormatter.ofPattern("d. M. 'u' HH:mm"))
 
 @Composable
 fun Avatar(letter: String, color: Color, size: Dp, shape: Shape = CircleShape, modifier: Modifier = Modifier) {

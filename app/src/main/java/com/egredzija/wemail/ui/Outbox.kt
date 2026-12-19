@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -92,9 +93,9 @@ object Outbox {
         val failed = try {
             com.egredzija.wemail.mail.MailSync.send(ctx, store, item.convId, item.msgId); false
         } catch (e: com.egredzija.wemail.mail.NeedsAuth) {
-            lastError = "Google traži ponovnu prijavu"; true
+            lastError = t("Google traži ponovnu prijavu"); true
         } catch (e: Exception) {
-            lastError = e.message ?: "Nema veze s poslužiteljem"; true
+            lastError = e.message ?: t("Nema veze s poslužiteljem"); true
         }
         if (failed) store.setStatus(item.convId, item.msgId, "failed")
         jobs.remove(item.msgId)
@@ -168,20 +169,20 @@ fun SendToast(store: Store, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(when (it.phase) { Outbox.Phase.SENDING -> "Šalje se…"; Outbox.Phase.SENT -> "Poslano"; Outbox.Phase.FAILED -> "Nije poslano" },
+                Text(when (it.phase) { Outbox.Phase.SENDING -> t("Šalje se…"); Outbox.Phase.SENT -> t("Poslano"); Outbox.Phase.FAILED -> t("Nije poslano") },
                     color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (failed) "${Outbox.lastError ?: "Nema veze s poslužiteljem"} · čeka u Izlaznoj pošti" else "${it.accountName} · ${it.subject}",
+                Text(if (failed) t("{0} · čeka u Izlaznoj pošti", Outbox.lastError ?: t("Nema veze s poslužiteljem")) else "${it.accountName} · ${it.subject}",
                     color = Color(0xFFBBBBBB), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val action: Pair<String, () -> Unit>? = when {
-                it.phase == Outbox.Phase.SENDING && it.canUndo -> "Poništi" to { Outbox.undo(store) }
-                failed -> "Ponovno" to { Outbox.retry(store, ctx, it.convId, it.msgId) }
+                it.phase == Outbox.Phase.SENDING && it.canUndo -> t("Poništi") to { Outbox.undo(store) }
+                failed -> t("Ponovno") to { Outbox.retry(store, ctx, it.convId, it.msgId) }
                 else -> null
             }
             if (action != null) Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = action.second).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(action.first, color = fit(wm.accent, bg, Color.White), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
-            if (failed) IconBtn(Icons.Filled.Close, "Zatvori", tint = Color(0xFFBBBBBB)) { Outbox.dismiss() }
+            if (failed) IconBtn(Icons.Filled.Close, t("Zatvori"), tint = Color(0xFFBBBBBB)) { Outbox.dismiss() }
         }
     }
 }

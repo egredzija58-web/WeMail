@@ -1,6 +1,7 @@
 package com.egredzija.wemail.data
 
 import android.content.Context
+import com.egredzija.wemail.i18n.I18n
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,13 +33,14 @@ class Store(context: Context) {
     var remote: Remote? = null
     private val file = File(context.filesDir, "wemail.json")
     private val io = Executors.newSingleThreadExecutor()
-    private val _state = MutableStateFlow(load())
+    private val _state = MutableStateFlow(load().also { I18n.lang = it.settings.lang })
     val state: StateFlow<AppState> = _state.asStateFlow()
     val value: AppState get() = _state.value
 
     @Synchronized
     fun update(f: (AppState) -> AppState) {
         val next = f(_state.value)
+        I18n.lang = next.settings.lang
         _state.value = next
         val json = encode(next).toString()
         io.execute { runCatching { file.writeText(json) } }
@@ -192,7 +194,7 @@ class Store(context: Context) {
     fun settings(f: (Settings) -> Settings) = update { s -> s.copy(settings = f(s.settings)) }
 
     fun resetSettings() = update { s ->
-        s.copy(settings = Settings(blocked = s.settings.blocked), accounts = s.accounts.mapIndexed { i, a ->
+        s.copy(settings = Settings(blocked = s.settings.blocked, lang = s.settings.lang), accounts = s.accounts.mapIndexed { i, a ->
             a.copy(notif = NotifMode.SYSTEM, color = ACCOUNT_COLORS[i % ACCOUNT_COLORS.size], pinnedFolders = setOf("inbox"))
         })
     }
@@ -264,7 +266,7 @@ class Store(context: Context) {
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
-        .put("threadView", s.threadView)
+        .put("threadView", s.threadView).put("lang", s.lang)
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
@@ -276,6 +278,7 @@ class Store(context: Context) {
         o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),
         o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi"),
         threadView = o.optString("threadView", "default"),
+        lang = o.optString("lang", "hr"),
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

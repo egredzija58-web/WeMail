@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -106,12 +107,12 @@ fun SearchWindow(
             val subjHit = fold(c.subject).contains(q)
             val bodyHit = c.messages.lastOrNull { m -> fold(m.body).contains(q) }
             when {
-                (field == "all" || field == "from") && fromHit != null -> Hit(c, "Pošiljatelj", fromHit.body)
-                (field == "all" || field == "subject") && subjHit -> Hit(c, "Tema", c.last.body)
+                (field == "all" || field == "from") && fromHit != null -> Hit(c, t("Pošiljatelj"), fromHit.body)
+                (field == "all" || field == "subject") && subjHit -> Hit(c, t("Tema"), c.last.body)
                 (field == "all" || field == "body") && bodyHit != null -> {
                     val i = fold(bodyHit.body).indexOf(q)
                     val start = (i - 30).coerceAtLeast(0)
-                    Hit(c, "Tekst", (if (start > 0) "…" else "") + bodyHit.body.substring(start))
+                    Hit(c, t("Tekst"), (if (start > 0) "…" else "") + bodyHit.body.substring(start))
                 }
                 else -> null
             }
@@ -127,30 +128,30 @@ fun SearchWindow(
             Icon(Icons.Outlined.Search, null, tint = wm.dim, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("Traži mailove…", color = wm.dim, fontSize = 16.sp)
+                if (query.isEmpty()) Text(t("Traži mailove…"), color = wm.dim, fontSize = 16.sp)
                 BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = wm.fg, fontSize = 16.sp),
                     cursorBrush = SolidColor(wm.accentText), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus))
             }
-            if (query.isNotEmpty()) IconBtn(Icons.Filled.Close, "Obriši upit") { query = "" }
+            if (query.isNotEmpty()) IconBtn(Icons.Filled.Close, t("Obriši upit")) { query = "" }
             Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClose).padding(horizontal = 10.dp, vertical = 10.dp)) {
-                Text("Zatvori", color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(t("Zatvori"), color = wm.accentText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
         Divider()
 
         // Filtri
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Segmented(listOf("all" to "Sve", "from" to "Pošiljatelj", "subject" to "Tema", "body" to "Tekst"), field) { field = it }
+            Segmented(listOf("all" to t("Sve"), "from" to t("Pošiljatelj"), "subject" to t("Tema"), "body" to t("Tekst")), field) { field = it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Svi računi", account == null) { account = null }
+                Chip(t("Svi računi"), account == null) { account = null }
                 accounts.forEach { a -> Chip(a.name, account == a.id, dot = Color(a.color)) { account = if (account == a.id) null else a.id } }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Nepročitani", unreadOnly) { unreadOnly = !unreadOnly }
-                Chip("S prilozima", withAtt) { withAtt = !withAtt }
-                listOf("any" to "Bilo kad", "today" to "Danas", "week" to "7 dana", "month" to "30 dana").forEach { (k, l) ->
+                Chip(t("Nepročitani"), unreadOnly) { unreadOnly = !unreadOnly }
+                Chip(t("S prilozima"), withAtt) { withAtt = !withAtt }
+                listOf("any" to t("Bilo kad"), "today" to t("Danas"), "week" to t("7 dana"), "month" to t("30 dana")).forEach { (k, l) ->
                     Chip(l, period == k) { period = k }
                 }
             }
@@ -159,10 +160,10 @@ fun SearchWindow(
 
         // Rezultati
         if (q.isEmpty() && !filtersOn) {
-            Text("Upiši ime, temu ili riječ iz maila. Velika i mala slova te kvačice (č, ć, š, ž, đ) nisu bitni.",
+            Text(t("Upiši ime, temu ili riječ iz maila. Velika i mala slova te kvačice (č, ć, š, ž, đ) nisu bitni."),
                 color = wm.dim, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
         } else {
-            Text(if (hits.isEmpty()) "Nema rezultata" else "${hits.size} ${if (hits.size % 10 in 2..4 && hits.size % 100 !in 12..14) "rezultata" else if (hits.size % 10 == 1 && hits.size % 100 != 11) "rezultat" else "rezultata"}",
+            Text(if (hits.isEmpty()) t("Nema rezultata") else if (hits.size % 10 == 1 && hits.size % 100 != 11 && !(com.egredzija.wemail.i18n.I18n.lang == "en" && hits.size != 1)) t("{0} rezultat", hits.size) else t("{0} rezultata", hits.size),
                 color = wm.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 4.dp))
             LazyColumn(Modifier.fillMaxWidth()) {
                 items(hits, key = { it.conv.id }) { h ->
@@ -177,7 +178,7 @@ fun SearchWindow(
                                 Text(highlight(sender.name, q, wm.accentText), color = wm.fg, fontSize = 14.sp,
                                     fontWeight = if (c.unread) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f))
-                                if (c.messages.any { it.attachments.isNotEmpty() }) Icon(Icons.Outlined.AttachFile, "Ima priloge", tint = wm.dim, modifier = Modifier.size(14.dp))
+                                if (c.messages.any { it.attachments.isNotEmpty() }) Icon(Icons.Outlined.AttachFile, t("Ima priloge"), tint = wm.dim, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(timeLabel(c.last.time), color = wm.dim, fontSize = 11.sp)
                             }
@@ -185,7 +186,7 @@ fun SearchWindow(
                             Text(highlight(h.snippet, q, wm.accentText), color = wm.dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (acc != null) MiniTag(acc.name, Color(acc.color))
-                                if (h.where.isNotEmpty()) MiniTag("Pronađeno: ${h.where}", wm.dim)
+                                if (h.where.isNotEmpty()) MiniTag(t("Pronađeno: {0}", h.where), wm.dim)
                             }
                         }
                     }

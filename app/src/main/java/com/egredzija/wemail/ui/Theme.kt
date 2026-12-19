@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import com.egredzija.wemail.i18n.t
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -40,17 +41,17 @@ data class WmColors(
 /** Boje naglaska: ključ, naziv, podloga, tekst u svijetloj, tekst u tamnoj. */
 data class Accent(val key: String, val name: String, val bg: Long, val light: Long, val dark: Long)
 
-val ACCENTS = listOf(
-    Accent("ubuntu", "Ubuntu narančasta", 0xFFE95420, 0xFFB71F00, 0xFFFF9A6A),
-    Accent("blue", "Plava", 0xFF3584E4, 0xFF0461BE, 0xFF81D0FF),
-    Accent("teal", "Tirkizna", 0xFF2190A4, 0xFF007184, 0xFF7BDFF4),
-    Accent("green", "Zelena", 0xFF3A944A, 0xFF15772E, 0xFF8DE698),
-    Accent("yellow", "Žuta", 0xFFC88800, 0xFF905300, 0xFFFFC057),
-    Accent("orange", "Narančasta", 0xFFED5B00, 0xFFB62200, 0xFFFF9C5B),
-    Accent("red", "Crvena", 0xFFE62D42, 0xFFC00023, 0xFFFF888C),
-    Accent("pink", "Ružičasta", 0xFFD56199, 0xFFA2326C, 0xFFFFA0D8),
-    Accent("purple", "Ljubičasta", 0xFF9141AC, 0xFF8939A4, 0xFFFBA7FF),
-    Accent("slate", "Škriljevac", 0xFF6F8396, 0xFF526678, 0xFFBBD1E5)
+val ACCENTS get() = listOf(
+    Accent("ubuntu", t("Ubuntu narančasta"), 0xFFE95420, 0xFFB71F00, 0xFFFF9A6A),
+    Accent("blue", t("Plava"), 0xFF3584E4, 0xFF0461BE, 0xFF81D0FF),
+    Accent("teal", t("Tirkizna"), 0xFF2190A4, 0xFF007184, 0xFF7BDFF4),
+    Accent("green", t("Zelena"), 0xFF3A944A, 0xFF15772E, 0xFF8DE698),
+    Accent("yellow", t("Žuta"), 0xFFC88800, 0xFF905300, 0xFFFFC057),
+    Accent("orange", t("Narančasta"), 0xFFED5B00, 0xFFB62200, 0xFFFF9C5B),
+    Accent("red", t("Crvena"), 0xFFE62D42, 0xFFC00023, 0xFFFF888C),
+    Accent("pink", t("Ružičasta"), 0xFFD56199, 0xFFA2326C, 0xFFFFA0D8),
+    Accent("purple", t("Ljubičasta"), 0xFF9141AC, 0xFF8939A4, 0xFFFBA7FF),
+    Accent("slate", t("Škriljevac"), 0xFF6F8396, 0xFF526678, 0xFFBBD1E5)
 )
 
 fun mix(a: Color, b: Color, k: Float) = Color(

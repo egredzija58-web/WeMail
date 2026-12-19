@@ -1,19 +1,27 @@
 package com.egredzija.wemail.data
 
+import com.egredzija.wemail.i18n.t
+
 /** Vrsta računa. Za sada radi samo Gmail (Google prijava); ostali dolaze kasnije. */
-enum class Provider(val label: String, val note: String, val ready: Boolean) {
+enum class Provider(private val hrLabel: String, private val hrNote: String, val ready: Boolean) {
     GMAIL("Gmail", "Google račun s telefona, prijava preko Googlea", true),
     OUTLOOK("Outlook / Hotmail", "Uskoro", false),
     YAHOO("Yahoo", "Uskoro", false),
-    IMAP("Drugi (IMAP)", "Uskoro", false)
+    IMAP("Drugi (IMAP)", "Uskoro", false);
+
+    val label: String get() = t(hrLabel)
+    val note: String get() = t(hrNote)
 }
 
 /** Način obavijesti po računu. Svaki ima svoj Android kanal. */
-enum class NotifMode(val label: String, val sub: String) {
+enum class NotifMode(private val hrLabel: String, private val hrSub: String) {
     SYSTEM("Sistemski (zadano)", "Zvuk i vibracija kako je podešeno na telefonu"),
     QUIET("Tiho", "Obavijest se prikaže, ali bez zvuka i vibracije"),
     VIBRATE("Samo vibracija", "Bez zvuka, telefon samo zavibrira"),
-    SILENT("Nečujno", "Bez skočne obavijesti, samo broj na ikoni aplikacije")
+    SILENT("Nečujno", "Bez skočne obavijesti, samo broj na ikoni aplikacije");
+
+    val label: String get() = t(hrLabel)
+    val sub: String get() = t(hrSub)
 }
 
 data class Account(
@@ -96,7 +104,11 @@ data class Blocked(val email: String, val name: String, val time: Long)
 /** VVall-e teme: orange_egro (zadana) i egro_green, svaka u tamnoj i svijetloj verziji. */
 /** Nazivi u aplikaciji: gray-orange (VVall-e orange_egro) i dark-green (VVall-e egro_green). */
 enum class ThemeFamily(val label: String) { ORANGE_EGRO("gray-orange"), EGRO_GREEN("dark-green") }
-enum class ThemeMode(val label: String) { SYSTEM("Sustav"), LIGHT("Svijetla"), DARK("Tamna") }
+enum class ThemeMode(private val hrLabel: String) {
+    SYSTEM("Sustav"), LIGHT("Svijetla"), DARK("Tamna");
+
+    val label: String get() = t(hrLabel)
+}
 
 data class ListLook(
     val style: String = "standard",     // standard | rounded
@@ -120,7 +132,9 @@ data class Settings(
     val allTabName: String = "Svi",
     val blocked: List<Blocked> = emptyList(),
     /** Prvi prikaz otvorenog razgovora: default (kao dosad, Poruke) | chat | full. Gumb u razgovoru i dalje mijenja prikaz. */
-    val threadView: String = "default"
+    val threadView: String = "default",
+    /** Jezik aplikacije: hr (zadano) | en. */
+    val lang: String = "hr"
 )
 
 const val MAX_ACCOUNTS = 3
