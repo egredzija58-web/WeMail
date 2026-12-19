@@ -93,7 +93,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
             BasicTextField(body, { body = it }, textStyle = TextStyle(color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp),
                 cursorBrush = SolidColor(wm.accentText), modifier = Modifier.fillMaxSize())
         }
-        Text("Testna verzija: mail se sprema samo na telefonu.", color = wm.dim, fontSize = 12.sp,
+        Text("Mail se šalje preko Gmaila. 5 sekundi nakon slanja možeš ga poništiti.", color = wm.dim, fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(wm.header).padding(14.dp))
     }
 }

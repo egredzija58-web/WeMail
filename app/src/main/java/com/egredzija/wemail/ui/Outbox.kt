@@ -51,8 +51,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Slanje maila (testna verzija: ništa ne ide na internet).
- * 5 s se može poništiti, zatim „slanje” traje ~1,2 s i završi kao Poslano ili Nije poslano.
+ * Slanje maila preko Gmaila.
+ * 5 s se može poništiti, zatim se mail šalje i završi kao Poslano ili Nije poslano (čeka u Izlaznoj pošti).
  */
 object Outbox {
     enum class Phase { SENDING, SENT, FAILED }
@@ -64,7 +64,6 @@ object Outbox {
     )
 
     private const val UNDO_MS = 5000L
-    private const val SEND_MS = 1200L
     private const val SENT_SHOWN_MS = 2000L
 
     /** Što traka na dnu trenutno pokazuje. */
@@ -86,10 +85,18 @@ object Outbox {
         }
     }
 
+    /** Zadnja greška slanja (prikaz u traci). */
+    var lastError by mutableStateOf<String?>(null)
+
     private suspend fun deliver(store: Store, ctx: Context, item: Item) {
-        delay(SEND_MS)
-        val failed = store.value.settings.failSend
-        store.setStatus(item.convId, item.msgId, if (failed) "failed" else "sent")
+        val failed = try {
+            com.egredzija.wemail.mail.MailSync.send(ctx, store, item.convId, item.msgId); false
+        } catch (e: com.egredzija.wemail.mail.NeedsAuth) {
+            lastError = "Google traži ponovnu prijavu"; true
+        } catch (e: Exception) {
+            lastError = e.message ?: "Nema veze s poslužiteljem"; true
+        }
+        if (failed) store.setStatus(item.convId, item.msgId, "failed")
         jobs.remove(item.msgId)
         if (current?.msgId == item.msgId || current == null && failed) current = item.copy(phase = if (failed) Phase.FAILED else Phase.SENT, canUndo = false)
         if (failed) {
@@ -163,7 +170,7 @@ fun SendToast(store: Store, modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text(when (it.phase) { Outbox.Phase.SENDING -> "Šalje se…"; Outbox.Phase.SENT -> "Poslano"; Outbox.Phase.FAILED -> "Nije poslano" },
                     color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (failed) "Nema veze s poslužiteljem · čeka u Izlaznoj pošti" else "${it.accountName} · ${it.subject}",
+                Text(if (failed) "${Outbox.lastError ?: "Nema veze s poslužiteljem"} · čeka u Izlaznoj pošti" else "${it.accountName} · ${it.subject}",
                     color = Color(0xFFBBBBBB), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val action: Pair<String, () -> Unit>? = when {

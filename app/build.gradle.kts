@@ -12,19 +12,21 @@ android {
         applicationId = "com.egredzija.wemail"
         minSdk = 26
         targetSdk = 35
-        // 0.0.x = testna verzija s lažnim računima i mailovima; svaki novi build +1 (0.0.2 … 0.0.99).
-        // Prava aplikacija kreće od 0.1.
-        versionCode = 23
-        versionName = "0.0.16"
+        // 0.0.x je bila testna verzija s lažnim mailovima. Prava aplikacija (Gmail) kreće od 0.1.0;
+        // svaki novi build +1 u zadnjem broju (0.1.1, 0.1.2 …).
+        versionCode = 24
+        versionName = "0.1.0"
     }
 
+    // Pravi ključ dolazi iz GitHub tajni (RELEASE_KEYSTORE_B64, RELEASE_KEY_PASSWORD); nikad nije u repozitoriju.
+    // O njegovom SHA-1 otisku ovisi Google prijava (Android OAuth klijent u Google Cloud projektu WeMail).
+    val relPw: String? = System.getenv("WEMAIL_KEY_PASSWORD")
     signingConfigs {
-        // Samo za testnu (dummy) verziju. Za 0.1 ide pravi ključ iz GitHub secreta, nikad u repozitorij.
-        create("dummy") {
-            storeFile = file("dummy.keystore")
-            storePassword = "wemail-dummy"
+        if (relPw != null) create("release") {
+            storeFile = file(System.getenv("WEMAIL_KEYSTORE") ?: "release.jks")
+            storePassword = relPw
             keyAlias = "wemail"
-            keyPassword = "wemail-dummy"
+            keyPassword = relPw
         }
     }
 
@@ -33,10 +35,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("dummy")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("dummy")
+            if (relPw != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -64,4 +63,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // Google prijava (AuthorizationClient) za Gmail.
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 }

@@ -102,12 +102,17 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     fun jumpTo(target: Int) { single?.let { jumps.add(it) }; single = target }
     fun closeSingle() { single = jumps.removeLastOrNull() }
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val ctx = LocalContext.current
+    // Pravi privitak (Gmail) se preuzme i otvori u vanjskoj aplikaciji; ugrađeni preglednik je za sada samo za stare primjere.
+    fun openAtt(mi: Int, ai: Int) {
+        val a = conv.messages.getOrNull(mi)?.attachments?.getOrNull(ai) ?: return
+        if (a.remoteId.isNotEmpty()) com.egredzija.wemail.mail.MailSync.openAttachment(ctx, store, conv.accountId, a) else viewer = mi to ai
+    }
     var draft by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     LaunchedEffect(Outbox.restoreDraft) {
         Outbox.restoreDraft?.let { (cid, text) -> if (cid == convId) { draft = text; Outbox.restoreDraft = null } }
     }
-    val ctx = LocalContext.current
     // Natrag (tipka ili gesta s ruba) zatvara korak po korak: prilog, pitanje, cijeli mail, pa tek onda razgovor.
     androidx.activity.compose.BackHandler(enabled = menu || viewer != null || askFor != null || single != null) {
         when {
@@ -145,8 +150,8 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                 }
                 itemsIndexed(conv.messages, key = { _, m -> m.id }) { i, m ->
                     val retry = { Outbox.retry(store, ctx, conv.id, m.id) }
-                    if (isChat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> viewer = i to a })
-                    else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> viewer = i to a },
+                    if (isChat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> openAtt(i, a) })
+                    else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> openAtt(i, a) },
                         onQuote = quotedIndex(conv, i)?.let { t -> { openSingle(t) } })
                 }
             }
@@ -176,7 +181,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
 
         single?.let { idx -> conv.messages.getOrNull(idx)?.let { m ->
             androidx.compose.runtime.key(idx) {
-            SingleMail(conv, m, idx, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> viewer = idx to a },
+            SingleMail(conv, m, idx, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> openAtt(idx, a) },
                 onReply = { push(Screen.Compose(conv.accountId, m.from.email, "Re: " + conv.subject)) },
                 onForward = { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, m.body)) })
             }
@@ -251,7 +256,7 @@ private fun AttRow(a: Attachment, bg: Color, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClickLabel = "Otvori ${a.name}", onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(badgeColor(a.kind))), contentAlignment = Alignment.Center) {
-            Text(a.kind.ext, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (a.remoteId.isNotEmpty()) a.name.substringAfterLast('.', "").uppercase().take(4).ifEmpty { "DAT" } else a.kind.ext, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -263,16 +268,16 @@ private fun AttRow(a: Attachment, bg: Color, onClick: () -> Unit) {
 
 private fun badgeColor(k: AttKind) = when (k) {
     AttKind.IMAGE, AttKind.PNG -> 0xFF9141AC; AttKind.VIDEO -> 0xFFC01C28; AttKind.PDF -> 0xFFE01B24
-    AttKind.DOC -> 0xFF1C71D8; AttKind.SHEET -> 0xFF26A269; AttKind.ZIP -> 0xFF77767B
+    AttKind.DOC -> 0xFF1C71D8; AttKind.SHEET -> 0xFF26A269; AttKind.ZIP -> 0xFF77767B; AttKind.FILE -> 0xFF6F8396
 }
 
-private fun metaOf(a: Attachment) = when (a.kind) {
+private fun metaOf(a: Attachment) = if (a.remoteId.isNotEmpty()) "${a.name.substringAfterLast('.', "datoteka").uppercase()} · ${a.size}" else when (a.kind) {
     AttKind.PDF -> "PDF · ${a.pages.size} str. · ${a.size}"
     AttKind.VIDEO -> "Video · ${a.duration} · ${a.size}"
     else -> "${a.kind.ext} · ${a.size}"
 }
 
-private fun isMedia(a: Attachment) = a.kind == AttKind.IMAGE || a.kind == AttKind.PNG || a.kind == AttKind.VIDEO
+private fun isMedia(a: Attachment) = a.remoteId.isEmpty() && a.kind == AttKind.IMAGE || a.kind == AttKind.PNG || a.kind == AttKind.VIDEO
 
 /** Lažna slika: nebo i planine, ili skica stranice za PNG. */
 @Composable

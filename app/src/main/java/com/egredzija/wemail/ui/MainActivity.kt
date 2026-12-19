@@ -91,7 +91,8 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
     val wm = LocalWm.current
     val stack = remember { mutableStateListOf<Screen>(Screen.Inbox) }
     var splash by remember { mutableStateOf(Startup.splashVisible()) }
-    val sync = remember { SyncController(store) }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val sync = remember { SyncController(store, appCtx) }
 
     LaunchedEffect(Unit) {
         if (!WeMailApp.launchSynced) {

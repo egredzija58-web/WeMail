@@ -12,6 +12,7 @@ class WeMailApp : Application() {
     override fun onCreate() {
         super.onCreate()
         store = Store(this)
+        store.remote = com.egredzija.wemail.mail.MailSync.remote(this, store)
         Notifier.createChannels(this)
         SyncWorker.schedule(this, store.value.settings)
     }

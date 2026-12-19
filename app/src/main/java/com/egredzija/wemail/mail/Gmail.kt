@@ -1,0 +1,348 @@
+package com.egredzija.wemail.mail
+
+import android.content.Context
+import android.content.Intent
+import android.text.Html
+import android.util.Base64
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import com.egredzija.wemail.data.ACCOUNT_COLORS
+import com.egredzija.wemail.data.Account
+import com.egredzija.wemail.data.AttKind
+import com.egredzija.wemail.data.Attachment
+import com.egredzija.wemail.data.Conversation
+import com.egredzija.wemail.data.Message
+import com.egredzija.wemail.data.Person
+import com.egredzija.wemail.data.Remote
+import com.egredzija.wemail.data.Store
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.Charset
+import java.util.Locale
+
+class HttpError(val code: Int, msg: String) : IOException(msg)
+class NeedsAuth(val email: String) : IOException("Google traži ponovnu prijavu za $email")
+
+/** Gmail REST API (https://gmail.googleapis.com/gmail/v1). Sve metode su blokirajuće, samo na IO niti. */
+class GmailApi(private val token: String) {
+    private val base = "https://gmail.googleapis.com/gmail/v1/users/me"
+
+    private fun call(method: String, path: String, body: JSONObject? = null): String {
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 20_000; c.readTimeout = 30_000
+        c.setRequestProperty("Authorization", "Bearer $token")
+        if (body != null) {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+        }
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        if (code !in 200..299) {
+            val msg = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault("HTTP $code")
+            throw HttpError(code, msg)
+        }
+        return text
+    }
+
+    fun profileEmail(): String = JSONObject(call("GET", "/profile")).getString("emailAddress")
+
+    /** (threadId, historyId) najnovijih razgovora s oznakom. */
+    fun threads(label: String, max: Int): List<Pair<String, String>> {
+        val o = JSONObject(call("GET", "/threads?labelIds=$label&maxResults=$max"))
+        val arr = o.optJSONArray("threads") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it).let { t -> t.getString("id") to t.optString("historyId") } }
+    }
+
+    fun thread(id: String): JSONObject = JSONObject(call("GET", "/threads/$id?format=full"))
+
+    fun modify(threadId: String, add: List<String>, remove: List<String>) {
+        call("POST", "/threads/$threadId/modify", JSONObject().put("addLabelIds", JSONArray(add)).put("removeLabelIds", JSONArray(remove)))
+    }
+
+    fun trash(threadId: String) { call("POST", "/threads/$threadId/trash", JSONObject()) }
+    fun untrash(threadId: String) { call("POST", "/threads/$threadId/untrash", JSONObject()) }
+
+    /** Šalje gotov MIME mail. Vraća (id poruke, id razgovora). */
+    fun send(mime: ByteArray, threadId: String?): Pair<String, String> {
+        val body = JSONObject().put("raw", Base64.encodeToString(mime, Base64.URL_SAFE or Base64.NO_WRAP))
+        if (!threadId.isNullOrEmpty()) body.put("threadId", threadId)
+        val o = JSONObject(call("POST", "/messages/send", body))
+        return o.getString("id") to o.getString("threadId")
+    }
+
+    fun attachment(msgId: String, attId: String): ByteArray {
+        val o = JSONObject(call("GET", "/messages/$msgId/attachments/$attId"))
+        return Base64.decode(o.getString("data"), Base64.URL_SAFE)
+    }
+}
+
+/** Pretvara Gmail razgovor (format=full) u naš model. */
+object GmailParse {
+    fun personOf(raw: String): Person {
+        val m = Regex("""^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$""").find(raw)
+        val (name, email) = if (m != null) m.groupValues[1].trim() to m.groupValues[2].trim() else "" to raw.trim()
+        return Person(name.ifBlank { email.substringBefore("@") }, email, colorOf(email))
+    }
+
+    fun colorOf(email: String): Long = ACCOUNT_COLORS[(email.lowercase().hashCode() and 0x7fffffff) % ACCOUNT_COLORS.size]
+
+    private fun headers(payload: JSONObject): Map<String, String> {
+        val arr = payload.optJSONArray("headers") ?: return emptyMap()
+        return (0 until arr.length()).associate { arr.getJSONObject(it).let { h -> h.getString("name").lowercase() to h.optString("value") } }
+    }
+
+    private fun decode(data: String, charset: String = "UTF-8"): String = runCatching {
+        String(Base64.decode(data, Base64.URL_SAFE), Charset.forName(charset))
+    }.getOrDefault("")
+
+    private fun charsetOf(part: JSONObject): String {
+        val ct = headers(part)["content-type"] ?: return "UTF-8"
+        return Regex("""charset="?([^";\s]+)""", RegexOption.IGNORE_CASE).find(ct)?.groupValues?.get(1)
+            ?.takeIf { runCatching { Charset.isSupported(it) }.getOrDefault(false) } ?: "UTF-8"
+    }
+
+    private fun walk(part: JSONObject, out: MutableList<JSONObject>) {
+        out += part
+        part.optJSONArray("parts")?.let { a -> for (i in 0 until a.length()) walk(a.getJSONObject(i), out) }
+    }
+
+    private fun bodyOf(payload: JSONObject): String {
+        val parts = mutableListOf<JSONObject>().also { walk(payload, it) }
+        fun data(p: JSONObject) = p.optJSONObject("body")?.optString("data").orEmpty()
+        parts.firstOrNull { it.optString("mimeType") == "text/plain" && it.optString("filename").isEmpty() && data(it).isNotEmpty() }
+            ?.let { return decode(data(it), charsetOf(it)) }
+        parts.firstOrNull { it.optString("mimeType") == "text/html" && it.optString("filename").isEmpty() && data(it).isNotEmpty() }
+            ?.let { return htmlToText(decode(data(it), charsetOf(it))) }
+        return ""
+    }
+
+    private fun htmlToText(html: String): String =
+        Html.fromHtml(html.replace(Regex("(?is)<(style|script)[^>]*>.*?</\\1>"), ""), Html.FROM_HTML_MODE_COMPACT)
+            .toString().replace('\uFFFC', ' ').replace(Regex("\n{3,}"), "\n\n").trim()
+
+    private fun human(bytes: Long): String = when {
+        bytes >= 1_048_576 -> String.format(Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
+        bytes >= 1024 -> "${bytes / 1024} KB"
+        else -> "$bytes B"
+    }
+
+    private fun kindOf(name: String, mime: String): AttKind {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return when {
+            ext == "png" -> AttKind.PNG
+            mime.startsWith("image/") -> AttKind.IMAGE
+            mime.startsWith("video/") -> AttKind.VIDEO
+            ext == "pdf" || mime == "application/pdf" -> AttKind.PDF
+            ext in setOf("doc", "docx", "odt", "rtf", "txt") -> AttKind.DOC
+            ext in setOf("xls", "xlsx", "ods", "csv") -> AttKind.SHEET
+            ext in setOf("zip", "rar", "7z", "tar", "gz") -> AttKind.ZIP
+            else -> AttKind.FILE
+        }
+    }
+
+    private fun attachmentsOf(msgId: String, payload: JSONObject): List<Attachment> {
+        val parts = mutableListOf<JSONObject>().also { walk(payload, it) }
+        return parts.filter { it.optString("filename").isNotEmpty() && it.optJSONObject("body")?.has("attachmentId") == true }.map { p ->
+            val b = p.getJSONObject("body")
+            val name = p.getString("filename"); val mime = p.optString("mimeType")
+            Attachment(name, kindOf(name, mime), human(b.optLong("size")), remoteMsg = msgId, remoteId = b.getString("attachmentId"), mime = mime)
+        }
+    }
+
+    /** Odvaja citirani dio („Dana … je napisao:” / „On … wrote:” / retci s >) od novog teksta. */
+    private fun splitQuote(body: String): Triple<String, String, String> {
+        val lines = body.lines()
+        val idx = lines.indexOfFirst { l ->
+            val t = l.trim()
+            (t.endsWith("wrote:") || t.endsWith("napisao:") || t.endsWith("napisala:") || t.endsWith("je napisao/la:") || t.endsWith("schrieb:")) && t.length < 200
+        }.let { if (it >= 0) it else lines.indexOfFirst { it.trimStart().startsWith(">") } }
+        if (idx <= 0) return Triple(body.trim(), "", "")
+        val head = lines.take(idx).joinToString("\n").trim()
+        val who = lines[idx].trim().let { Regex("""(?:,|\s)\s*([^,<]+?)\s*(?:<[^>]+>)?\s*(?:wrote|je napisao|napisao|napisala)""").find(it)?.groupValues?.get(1)?.trim() ?: "" }
+        val q = lines.drop(idx + 1).map { it.trimStart().removePrefix(">").removePrefix(" ") }.joinToString("\n").trim()
+        return Triple(head.ifEmpty { body.trim() }, q.take(400), who)
+    }
+
+    /** null = razgovor je u Smeću ili prazan. */
+    fun conversation(acc: Account, t: JSONObject): Conversation? {
+        val msgs = t.optJSONArray("messages") ?: return null
+        val labels = mutableSetOf<String>()
+        val out = mutableListOf<Message>()
+        var subject = ""
+        for (i in 0 until msgs.length()) {
+            val m = msgs.getJSONObject(i)
+            val ml = m.optJSONArray("labelIds")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+            if ("TRASH" in ml) continue
+            labels += ml
+            val payload = m.getJSONObject("payload")
+            val h = headers(payload)
+            if (subject.isEmpty()) subject = h["subject"].orEmpty()
+            val from = personOf(h["from"].orEmpty())
+            val mine = from.email.equals(acc.email, true) || "SENT" in ml
+            val to = (h["to"].orEmpty() + "," + h["cc"].orEmpty()).split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { personOf(it).email }
+            val (text, quote, qFrom) = splitQuote(bodyOf(payload))
+            out += Message(
+                id = m.getString("id"), from = if (mine) from.copy(name = "Ja") else from, mine = mine, to = to,
+                time = m.optString("internalDate").toLongOrNull() ?: 0L, body = text.ifEmpty { m.optString("snippet") },
+                quote = quote, quoteFrom = qFrom, attachments = attachmentsOf(m.getString("id"), payload),
+                rfcId = h["message-id"].orEmpty()
+            )
+        }
+        if (out.isEmpty()) return null
+        val folder = when {
+            "SPAM" in labels -> "spam"
+            "INBOX" in labels -> "inbox"
+            out.all { it.mine } -> "sent"
+            else -> "archive"
+        }
+        val tid = t.getString("id")
+        val others = out.filter { !it.mine }.map { it.from.email.lowercase() }.toSet() +
+            out.flatMap { it.to }.map { it.lowercase() }.filter { it != acc.email.lowercase() }
+        return Conversation(
+            id = "${acc.id}:$tid", accountId = acc.id, subject = subject.ifBlank { "(bez teme)" }, folder = folder,
+            messages = out.sortedBy { it.time }, unread = "UNREAD" in labels, group = others.size > 1,
+            remote = tid, hist = t.optString("historyId")
+        )
+    }
+}
+
+/** Sinkronizacija i slanje za Gmail račune. */
+object MailSync {
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun token(ctx: Context, store: Store, acc: Account): String {
+        val t = runCatching { GoogleAuth.tokenBlocking(ctx, acc.email) }.getOrElse { throw IOException("Nema veze s Googleom", it) }
+        if (t == null) {
+            store.updateAccount(acc.id) { it.copy(needsAuth = true) }
+            throw NeedsAuth(acc.email)
+        }
+        if (acc.needsAuth) store.updateAccount(acc.id) { it.copy(needsAuth = false) }
+        return t
+    }
+
+    /**
+     * Preuzme zadnje razgovore iz Pristigle pošte, Poslanog i Neželjene pošte.
+     * Vraća nove dolazne mailove (za obavijesti). Kod prve sinkronizacije računa ne vraća ništa.
+     */
+    suspend fun syncAccount(ctx: Context, store: Store, accountId: String): List<Pair<Conversation, Message>> = withContext(Dispatchers.IO) {
+        val acc = store.value.accounts.find { it.id == accountId } ?: return@withContext emptyList()
+        val api = GmailApi(token(ctx, store, acc))
+        val ids = (api.threads("INBOX", 40) + api.threads("SENT", 15) + api.threads("SPAM", 10)).distinctBy { it.first }
+        val old = store.value.conversations.filter { it.accountId == acc.id }
+        val oldByRemote = old.filter { it.remote.isNotEmpty() }.associateBy { it.remote }
+        val known = old.flatMap { c -> c.messages.map { it.id } }.toSet()
+        val firstSync = old.none { it.remote.isNotEmpty() }
+        val fresh = ids.mapNotNull { (id, hist) ->
+            val o = oldByRemote[id]
+            if (o != null && o.hist == hist && hist.isNotEmpty()) o
+            else runCatching { GmailParse.conversation(acc, api.thread(id)) }.getOrNull()
+        }
+        // Blokirani pošiljatelji: razgovor ide u Neželjenu poštu i na Gmailu.
+        val blocked = store.value.settings.blocked.map { it.email.lowercase() }.toSet()
+        val cleaned = fresh.map { c ->
+            if (c.folder == "inbox" && (c.starter?.email?.lowercase() ?: "") in blocked) {
+                runCatching { api.modify(c.remote, listOf("SPAM"), listOf("INBOX")) }
+                c.copy(folder = "spam", unread = false)
+            } else c
+        }
+        store.applySync(acc.id, cleaned)
+        if (firstSync) emptyList()
+        else cleaned.filter { it.folder == "inbox" && it.unread }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
+    }
+
+    private fun mime(from: String, to: List<String>, cc: List<String>, subject: String, body: String, replyTo: String?): ByteArray {
+        fun enc(s: String) = "=?UTF-8?B?" + Base64.encodeToString(s.toByteArray(), Base64.NO_WRAP) + "?="
+        val sb = StringBuilder()
+        sb.append("From: ").append(from).append("\r\n")
+        sb.append("To: ").append(to.joinToString(", ")).append("\r\n")
+        if (cc.isNotEmpty()) sb.append("Cc: ").append(cc.joinToString(", ")).append("\r\n")
+        sb.append("Subject: ").append(enc(subject)).append("\r\n")
+        if (!replyTo.isNullOrEmpty()) sb.append("In-Reply-To: ").append(replyTo).append("\r\nReferences: ").append(replyTo).append("\r\n")
+        sb.append("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+        sb.append(Base64.encodeToString(body.toByteArray(), Base64.DEFAULT).replace("\n", "\r\n"))
+        return sb.toString().toByteArray()
+    }
+
+    /** Šalje moju poruku [msgId] iz razgovora [convId]. Baca iznimku ako ne uspije. */
+    suspend fun send(ctx: Context, store: Store, convId: String, msgId: String) = withContext(Dispatchers.IO) {
+        val c = store.value.conversations.find { it.id == convId } ?: throw IOException("Razgovor ne postoji")
+        val m = c.messages.find { it.id == msgId } ?: throw IOException("Poruka ne postoji")
+        val acc = store.value.accounts.find { it.id == c.accountId } ?: throw IOException("Račun ne postoji")
+        val api = GmailApi(token(ctx, store, acc))
+        val me = acc.email.lowercase()
+        val earlier = c.messages.filter { it.id != msgId && it.status == "sent" }
+        val (to, cc, subject) = if (earlier.isEmpty()) {
+            Triple(m.to.flatMap { it.split(",", ";") }.map { it.trim() }.filter { it.contains("@") }, emptyList<String>(), c.subject)
+        } else {
+            val lastIn = earlier.lastOrNull { !it.mine }
+            val main = listOfNotNull(lastIn?.from?.email).ifEmpty { earlier.last().to.take(1) }
+            val rest = (earlier.flatMap { it.to } + earlier.filter { !it.mine }.map { it.from.email })
+                .filter { it.lowercase() != me && it.lowercase() !in main.map { x -> x.lowercase() } }.distinctBy { it.lowercase() }
+            Triple(main, rest, if (c.subject.startsWith("Re:", true)) c.subject else "Re: " + c.subject)
+        }
+        if (to.isEmpty()) throw IOException("Nema primatelja")
+        val replyTo = earlier.lastOrNull { it.rfcId.isNotEmpty() }?.rfcId
+        val (newId, threadId) = api.send(mime(acc.email, to, cc, subject, m.body, replyTo), c.remote.ifEmpty { null })
+        store.updateConv(convId) { cv ->
+            cv.copy(remote = threadId, messages = cv.messages.map { if (it.id == msgId) it.copy(id = newId, status = "sent", to = to + cc) else it })
+        }
+        newId
+    }
+
+    /** Preuzme privitak i otvori ga u vanjskoj aplikaciji. */
+    fun openAttachment(ctx: Context, store: Store, accountId: String, a: Attachment) {
+        val acc = store.value.accounts.find { it.id == accountId } ?: return
+        Toast.makeText(ctx, "Preuzimanje: ${a.name}", Toast.LENGTH_SHORT).show()
+        io.launch {
+            val res = runCatching {
+                val dir = File(ctx.cacheDir, "att/${a.remoteMsg}").apply { mkdirs() }
+                val f = File(dir, a.name.replace(Regex("""[\\/:*?"<>|]"""), "_"))
+                if (!f.exists() || f.length() == 0L) f.writeBytes(GmailApi(token(ctx, store, acc)).attachment(a.remoteMsg, a.remoteId))
+                f
+            }
+            withContext(Dispatchers.Main) {
+                res.onSuccess { f ->
+                    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                    val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.mime.ifEmpty { "application/octet-stream" })
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { ctx.startActivity(Intent.createChooser(i, a.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        .onFailure { Toast.makeText(ctx, "Nema aplikacije za ovu datoteku", Toast.LENGTH_SHORT).show() }
+                }.onFailure { Toast.makeText(ctx, "Preuzimanje nije uspjelo: ${it.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    /** Promjene iz aplikacije (pročitano, mape, brisanje) šalju se na Gmail u pozadini. */
+    fun remote(ctx: Context, store: Store) = object : Remote {
+        private fun run(c: Conversation, f: (GmailApi) -> Unit) {
+            if (c.remote.isEmpty()) return
+            val acc = store.value.accounts.find { it.id == c.accountId } ?: return
+            io.launch {
+                runCatching { f(GmailApi(token(ctx, store, acc))) }.onFailure { e ->
+                    withContext(Dispatchers.Main) { Toast.makeText(ctx, "Gmail: ${e.message}", Toast.LENGTH_SHORT).show() }
+                }
+            }
+        }
+        override fun read(c: Conversation, unread: Boolean) = run(c) { if (unread) it.modify(c.remote, listOf("UNREAD"), emptyList()) else it.modify(c.remote, emptyList(), listOf("UNREAD")) }
+        override fun move(c: Conversation, folder: String) = run(c) {
+            when (folder) {
+                "inbox" -> it.modify(c.remote, listOf("INBOX"), listOf("SPAM"))
+                "archive" -> it.modify(c.remote, emptyList(), listOf("INBOX", "SPAM"))
+                "spam" -> it.modify(c.remote, listOf("SPAM"), listOf("INBOX"))
+            }
+        }
+        override fun trash(c: Conversation) = run(c) { it.trash(c.remote) }
+        override fun untrash(c: Conversation) = run(c) { it.untrash(c.remote) }
+    }
+}

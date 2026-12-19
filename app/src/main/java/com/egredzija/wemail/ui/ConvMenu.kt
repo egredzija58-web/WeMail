@@ -59,7 +59,7 @@ import com.egredzija.wemail.data.Person
 import com.egredzija.wemail.data.Store
 
 /** Mape u koje se razgovor može premjestiti (Poslano, Skice i Smeće se ne nude; za Smeće je Obriši). */
-private val MOVE_TARGETS = setOf("inbox", "archive", "spam", "work")
+private val MOVE_TARGETS = setOf("inbox", "archive", "spam")
 
 /** Što se dogodilo, da lista može ponuditi Poništi, a mail se zatvoriti. */
 sealed class MenuResult {

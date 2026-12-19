@@ -111,12 +111,9 @@ import kotlin.math.roundToInt
 val FOLDERS: List<Triple<String, String, ImageVector>> = listOf(
     Triple("inbox", "Pristigla pošta", Icons.Outlined.Inbox),
     Triple("sent", "Poslano", Icons.Outlined.Send),
-    Triple("drafts", "Skice", Icons.Outlined.Drafts),
     Triple("outbox", "Izlazna pošta", Icons.Outlined.Outbox),
     Triple("archive", "Arhiva", Icons.Outlined.Archive),
-    Triple("spam", "Neželjena pošta", Icons.Outlined.Report),
-    Triple("trash", "Smeće", Icons.Outlined.Delete),
-    Triple("work", "Projekti", Icons.Outlined.Folder)
+    Triple("spam", "Neželjena pošta", Icons.Outlined.Report)
 )
 
 val SHADES: List<Pair<Long?, String>> = listOf(
@@ -249,6 +246,16 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             if (accounts.isEmpty()) {
                 EmptyAccounts { push(Screen.AddAccount) }
                 return@Column
+            }
+
+            // Račun kojem je Google opozvao ili istekao pristup.
+            accounts.filter { it.needsAuth }.forEach { a ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp))
+                    .background(mix(wm.view, wm.error, 0.16f)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("${a.name}: Google traži ponovnu prijavu", color = wm.fg, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    ReauthButton(store, a.id, "Prijavi se")
+                }
             }
 
             // Okvir liste + kartice na dnu, s obrubom u boji odabranog računa
@@ -472,7 +479,7 @@ private fun EmptyAccounts(onAdd: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text("Dobro došao u WeMail", color = wm.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Ovo je testna verzija ${com.egredzija.wemail.BuildConfig.VERSION_NAME}. Računi i mailovi su lažni, ništa se ne šalje na internet. Možeš dodati do 3 računa.",
+        Text("Dodaj svoj Gmail račun. Prijava ide preko Googlea, lozinku nikad ne upisuješ u WeMail. Možeš dodati do 3 računa.",
             color = wm.dim, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
         PillButton("Dodaj račun", modifier = Modifier.fillMaxWidth(), onClick = onAdd)

@@ -7,3 +7,7 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+
+# Ključevi za potpisivanje nikad u repozitorij
+*.jks
+*.keystore

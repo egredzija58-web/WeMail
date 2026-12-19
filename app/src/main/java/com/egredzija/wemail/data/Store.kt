@@ -16,11 +16,20 @@ data class AppState(
     val settings: Settings = Settings()
 )
 
+/** Promjene koje treba poslati na poslužitelj (Gmail). Store ih samo javlja. */
+interface Remote {
+    fun read(c: Conversation, unread: Boolean)
+    fun move(c: Conversation, folder: String)
+    fun trash(c: Conversation)
+    fun untrash(c: Conversation)
+}
+
 /**
- * Sve stanje aplikacije u jednoj JSON datoteci. Za testnu verziju to je dovoljno;
- * prava verzija (0.1) prelazi na bazu.
+ * Sve stanje aplikacije u jednoj JSON datoteci (lokalna kopija zadnjih mailova).
+ * Promjene se odmah vide u aplikaciji, a [remote] ih šalje na poslužitelj.
  */
 class Store(context: Context) {
+    var remote: Remote? = null
     private val file = File(context.filesDir, "wemail.json")
     private val io = Executors.newSingleThreadExecutor()
     private val _state = MutableStateFlow(load())
@@ -39,6 +48,7 @@ class Store(context: Context) {
 
     fun addAccount(name: String, email: String, provider: Provider, color: Long): Account? {
         if (value.accounts.size >= MAX_ACCOUNTS) return null
+        if (value.accounts.any { it.email.equals(email.trim(), true) }) return null
         val acc = Account(UUID.randomUUID().toString().take(8), name.ifBlank { provider.label }, email.trim(), provider, color)
         update { s -> s.copy(accounts = s.accounts + acc) }
         return acc
@@ -67,43 +77,76 @@ class Store(context: Context) {
     fun deleteConv(id: String): Conversation? {
         val c = value.conversations.find { it.id == id } ?: return null
         update { s -> s.copy(conversations = s.conversations.filter { it.id != id }) }
+        remote?.trash(c)
         return c
     }
 
     /** Premjesti razgovor u drugu mapu. Izvan Pristigle pošte ne ostaje prikvačen. */
-    fun moveConv(id: String, folder: String) =
+    fun moveConv(id: String, folder: String) {
+        val c = value.conversations.find { it.id == id } ?: return
         updateConv(id) { it.copy(folder = folder, pinned = if (folder == "inbox") it.pinned else false) }
+        remote?.move(c, folder)
+    }
 
     /** Nepročitan ide na vrh Novih, pročitan na vrh Pročitanih. */
-    fun setUnread(id: String, unread: Boolean) = update { s ->
-        val c = s.conversations.find { it.id == id } ?: return@update s
-        s.copy(conversations = listOf(c.copy(unread = unread)) + s.conversations.filter { it.id != id })
+    fun setUnread(id: String, unread: Boolean) {
+        val c = value.conversations.find { it.id == id } ?: return
+        update { s -> s.copy(conversations = listOf(c.copy(unread = unread)) + s.conversations.filter { it.id != id }) }
+        remote?.read(c, unread)
     }
 
     fun isBlocked(email: String) = value.settings.blocked.any { it.email.equals(email, true) }
 
     /** Blokira pošiljatelja: ide na popis u postavkama, a razgovori koje je on započeo idu u Neželjenu poštu. */
-    fun block(p: Person) = update { s ->
-        if (s.settings.blocked.any { it.email.equals(p.email, true) }) s
+    fun block(p: Person) {
+        value.conversations.filter { it.folder == "inbox" && it.starter?.email.equals(p.email, true) }.forEach { remote?.move(it, "spam") }
+        update { s -> if (s.settings.blocked.any { it.email.equals(p.email, true) }) s
         else s.copy(
             settings = s.settings.copy(blocked = s.settings.blocked + Blocked(p.email, p.name, System.currentTimeMillis())),
             conversations = s.conversations.map { c ->
                 if (c.folder == "inbox" && c.starter?.email.equals(p.email, true)) c.copy(folder = "spam", unread = false, pinned = false) else c
             }
-        )
+        ) }
     }
 
     /** Odblokira pošiljatelja i vrati njegove razgovore iz Neželjene pošte u Pristiglu. */
-    fun unblock(email: String) = update { s ->
-        s.copy(
+    fun unblock(email: String) {
+        value.conversations.filter { it.folder == "spam" && it.starter?.email.equals(email, true) == true }.forEach { remote?.move(it, "inbox") }
+        update { s -> s.copy(
             settings = s.settings.copy(blocked = s.settings.blocked.filter { !it.email.equals(email, true) }),
             conversations = s.conversations.map { c ->
                 if (c.folder == "spam" && c.starter?.email.equals(email, true) == true) c.copy(folder = "inbox") else c
             }
-        )
+        ) }
     }
 
-    fun restoreConv(c: Conversation) = update { s -> s.copy(conversations = listOf(c) + s.conversations) }
+    fun restoreConv(c: Conversation) {
+        update { s -> s.copy(conversations = listOf(c) + s.conversations.filter { it.id != c.id }) }
+        remote?.untrash(c)
+    }
+
+    /**
+     * Rezultat sinkronizacije jednog računa. Lokalne oznake (prikvačeno, utišano, sjenčanje)
+     * ostaju, a moji mailovi koji se još šalju ili nisu poslani se ne gube.
+     */
+    fun applySync(accountId: String, fresh: List<Conversation>) = update { s ->
+        val old = s.conversations.filter { it.accountId == accountId }
+        val byRemote = old.filter { it.remote.isNotEmpty() }.associateBy { it.remote }
+        val merged = fresh.map { f ->
+            val o = byRemote[f.remote] ?: return@map f
+            val ids = f.messages.map { it.id }.toSet()
+            val pending = o.messages.filter { it.mine && it.status != "sent" && it.id !in ids }
+            f.copy(id = o.id, pinned = o.pinned && f.folder == "inbox", muted = o.muted, shade = o.shade,
+                messages = (f.messages + pending).sortedBy { it.time })
+        }
+        val freshRemotes = fresh.map { it.remote }.toSet()
+        // Novi razgovori koji još nisu otišli (nemaju Gmail id) ostaju.
+        val localOnly = old.filter { it.remote.isEmpty() || (it.remote !in freshRemotes && it.messages.any { m -> m.mine && m.status != "sent" }) }
+        val others = s.conversations.filter { it.accountId != accountId }
+        // Redoslijed: najnoviji prvi (lista se ionako dijeli na Nepročitane i Pročitane).
+        val all = (merged + localOnly).sortedByDescending { it.last.time }
+        s.copy(conversations = all + others)
+    }
 
     /** Vraća id nove poruke (status „sending”). */
     fun reply(convId: String, text: String): String? {
@@ -111,7 +154,7 @@ class Store(context: Context) {
         val acc = value.accounts.find { it.id == conv.accountId } ?: return null
         val me = Person("Ja", acc.email, 0xFF3584E4)
         val others = conv.participants.filter { it.email != acc.email }.map { it.name }
-        val msg = Message(UUID.randomUUID().toString(), me, true, others, System.currentTimeMillis(), text, "Poslano iz WeMaila", status = "sending")
+        val msg = Message(UUID.randomUUID().toString(), me, true, others, System.currentTimeMillis(), text, status = "sending")
         update { s ->
             val updated = conv.copy(messages = conv.messages + msg, unread = false)
             s.copy(conversations = listOf(updated) + s.conversations.filter { it.id != convId })
@@ -123,7 +166,7 @@ class Store(context: Context) {
     fun newConversation(accountId: String, to: String, subject: String, body: String): Pair<String, String>? {
         val acc = value.accounts.find { it.id == accountId } ?: return null
         val me = Person("Ja", acc.email, 0xFF3584E4)
-        val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, "Poslano iz WeMaila", status = "sending")
+        val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, status = "sending")
         val conv = Conversation(UUID.randomUUID().toString(), accountId, subject.ifBlank { "(bez teme)" }, "inbox", listOf(msg), unread = false)
         update { s -> s.copy(conversations = listOf(conv) + s.conversations) }
         return conv.id to msg.id
@@ -140,9 +183,10 @@ class Store(context: Context) {
     }
 
     /** Otvoreni razgovor postaje pročitan i ide na vrh pročitanih (zadnji pročitani je prvi). */
-    fun markRead(id: String) = update { s ->
-        val c = s.conversations.find { it.id == id } ?: return@update s
-        s.copy(conversations = listOf(c.copy(unread = false)) + s.conversations.filter { it.id != id })
+    fun markRead(id: String) {
+        val c = value.conversations.find { it.id == id } ?: return
+        update { s -> s.copy(conversations = listOf(c.copy(unread = false)) + s.conversations.filter { it.id != id }) }
+        if (c.unread) remote?.read(c, false)
     }
 
     fun settings(f: (Settings) -> Settings) = update { s -> s.copy(settings = f(s.settings)) }
@@ -176,14 +220,15 @@ class Store(context: Context) {
 
     private fun encAcc(a: Account) = JSONObject().put("id", a.id).put("name", a.name).put("email", a.email)
         .put("provider", a.provider.name).put("color", a.color).put("notif", a.notif.name)
-        .put("pinned", JSONArray(a.pinnedFolders.toList())).put("fOpen", a.foldersOpen)
+        .put("pinned", JSONArray(a.pinnedFolders.toList())).put("fOpen", a.foldersOpen).put("reauth", a.needsAuth)
 
     private fun decAcc(o: JSONObject) = Account(
         o.getString("id"), o.getString("name"), o.getString("email"),
         runCatching { Provider.valueOf(o.getString("provider")) }.getOrDefault(Provider.IMAP),
         o.getLong("color"), runCatching { NotifMode.valueOf(o.getString("notif")) }.getOrDefault(NotifMode.SYSTEM),
         o.optJSONArray("pinned").strs().toSet(),
-        o.optBoolean("fOpen", true)
+        o.optBoolean("fOpen", true),
+        o.optBoolean("reauth")
     )
 
     private fun encPerson(p: Person) = JSONObject().put("n", p.name).put("e", p.email).put("c", p.color)
@@ -191,32 +236,35 @@ class Store(context: Context) {
 
     private fun encAtt(a: Attachment) = JSONObject().put("n", a.name).put("k", a.kind.name).put("s", a.size)
         .put("c1", a.c1).put("c2", a.c2).put("p", JSONArray(a.pages)).put("d", a.duration)
+        .put("rm", a.remoteMsg).put("ri", a.remoteId).put("mime", a.mime)
 
-    private fun decAtt(o: JSONObject) = Attachment(o.getString("n"), AttKind.valueOf(o.getString("k")), o.getString("s"),
-        o.optLong("c1", 0xFF99C1F1), o.optLong("c2", 0xFF26A269), o.optJSONArray("p").strs(), o.optString("d"))
+    private fun decAtt(o: JSONObject) = Attachment(o.getString("n"), runCatching { AttKind.valueOf(o.getString("k")) }.getOrDefault(AttKind.FILE), o.getString("s"),
+        o.optLong("c1", 0xFF99C1F1), o.optLong("c2", 0xFF26A269), o.optJSONArray("p").strs(), o.optString("d"),
+        o.optString("rm"), o.optString("ri"), o.optString("mime"))
 
     private fun encMsg(m: Message) = JSONObject().put("id", m.id).put("from", encPerson(m.from)).put("mine", m.mine)
         .put("to", JSONArray(m.to)).put("t", m.time).put("b", m.body).put("sig", m.signature)
-        .put("q", m.quote).put("qf", m.quoteFrom).put("att", JSONArray().apply { m.attachments.forEach { put(encAtt(it)) } }).put("st", m.status)
+        .put("q", m.quote).put("qf", m.quoteFrom).put("att", JSONArray().apply { m.attachments.forEach { put(encAtt(it)) } }).put("st", m.status).put("rfc", m.rfcId)
 
     private fun decMsg(o: JSONObject) = Message(o.getString("id"), decPerson(o.getJSONObject("from")), o.optBoolean("mine"),
         o.optJSONArray("to").strs(), o.getLong("t"), o.getString("b"), o.optString("sig"), o.optString("q"), o.optString("qf"),
-        o.optJSONArray("att").objs().map(::decAtt), o.optString("st", "sent").let { if (it == "sending") "failed" else it })
+        o.optJSONArray("att").objs().map(::decAtt), o.optString("st", "sent").let { if (it == "sending") "failed" else it }, o.optString("rfc"))
 
     private fun encConv(c: Conversation) = JSONObject().put("id", c.id).put("acc", c.accountId).put("subj", c.subject)
         .put("folder", c.folder).put("unread", c.unread).put("pinned", c.pinned).put("muted", c.muted)
-        .put("shade", c.shade ?: JSONObject.NULL).put("group", c.group)
+        .put("shade", c.shade ?: JSONObject.NULL).put("group", c.group).put("remote", c.remote).put("hist", c.hist)
         .put("msgs", JSONArray().apply { c.messages.forEach { put(encMsg(it)) } })
 
     private fun decConv(o: JSONObject) = Conversation(o.getString("id"), o.getString("acc"), o.getString("subj"),
         o.optString("folder", "inbox"), o.getJSONArray("msgs").objs().map(::decMsg), o.optBoolean("unread"),
-        o.optBoolean("pinned"), o.optBoolean("muted"), if (o.isNull("shade")) null else o.optLong("shade"), o.optBoolean("group"))
+        o.optBoolean("pinned"), o.optBoolean("muted"), if (o.isNull("shade")) null else o.optLong("shade"), o.optBoolean("group"),
+        o.optString("remote"), o.optString("hist"))
 
     private fun encSettings(s: Settings) = JSONObject().put("family", s.family.name).put("mode", s.mode.name).put("accent", s.accent)
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
-        .put("threadView", s.threadView).put("failSend", s.failSend)
+        .put("threadView", s.threadView)
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
@@ -228,7 +276,6 @@ class Store(context: Context) {
         o.optBoolean("syncOnLaunch", true), o.optInt("syncMinutes", 30),
         o.optBoolean("night"), o.optInt("nightFrom", 22 * 60), o.optInt("nightTo", 7 * 60), o.optString("allTab", "Svi"),
         threadView = o.optString("threadView", "default"),
-        failSend = o.optBoolean("failSend"),
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

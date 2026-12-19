@@ -99,6 +99,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             ACCOUNT_COLORS.forEach { c -> ColorDot(Color(c), a.color == c) { store.updateAccount(a.id) { it.copy(color = c) } } }
                         }
+                        if (a.needsAuth) ReauthButton(store, a.id)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillButton("Gore", primary = false, enabled = i > 0, modifier = Modifier.weight(1f)) { store.moveAccount(a.id, -1) }
                             PillButton("Dolje", primary = false, enabled = i < state.accounts.size - 1, modifier = Modifier.weight(1f)) { store.moveAccount(a.id, 1) }
@@ -108,7 +109,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 }
                 Divider()
                 val canAdd = state.accounts.size < MAX_ACCOUNTS
-                ActionRow(if (canAdd) "Dodaj račun" else "Dodano je najviše računa", if (canAdd) "Još ${MAX_ACCOUNTS - state.accounts.size} od $MAX_ACCOUNTS" else "Testna verzija dopušta do $MAX_ACCOUNTS računa",
+                ActionRow(if (canAdd) "Dodaj račun" else "Dodano je najviše računa", if (canAdd) "Gmail · još ${MAX_ACCOUNTS - state.accounts.size} od $MAX_ACCOUNTS" else "Najviše $MAX_ACCOUNTS računa",
                     subColor = wm.dim) { if (canAdd) push(Screen.AddAccount) }
             }
 
@@ -163,7 +164,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                         SyncWorker.schedule(ctx, store.value.settings)
                     }
                 }
-                Text("U testnoj verziji svaka automatska sinkronizacija doda jedan lažni mail i pošalje obavijest.", color = wm.dim, fontSize = 12.sp,
+                Text("Automatska sinkronizacija preuzima nove mailove u pozadini (Android je može malo odgoditi radi baterije) i šalje obavijest.", color = wm.dim, fontSize = 12.sp,
                     modifier = Modifier.padding(14.dp))
             }
 
@@ -228,15 +229,6 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             if (state.settings.blocked.isNotEmpty()) Text("Odblokiranjem se njegovi razgovori vraćaju iz Neželjene pošte u Pristiglu.",
                 color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
 
-            // ---- Testni podaci i poništavanje ----
-            GroupTitle("Testna verzija")
-            BoxedList {
-                ActionRow("Obriši sve lažne mailove", "Računi ostaju") { store.update { it.copy(conversations = emptyList()) } }
-                Divider()
-                SwitchRow("Simuliraj neuspjelo slanje", "Svaki poslani mail završi kao „Nije poslano”, da isprobaš ponovni pokušaj i Izlaznu poštu", s.failSend) { v ->
-                    store.settings { it.copy(failSend = v) }
-                }
-            }
             Spacer(Modifier.height(20.dp))
             val danger = wm.errorBg
             val dangerBg = mix(wm.card, danger, if (wm.dark) 0.2f else 0.1f)
@@ -249,7 +241,7 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             Text("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi, mailovi i blokirani ostaju.",
                 color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
             Spacer(Modifier.height(16.dp))
-            Text("WeMail ${com.egredzija.wemail.BuildConfig.VERSION_NAME} · testna verzija s lažnim računima i mailovima", color = wm.dim, fontSize = 12.sp,
+            Text("WeMail ${com.egredzija.wemail.BuildConfig.VERSION_NAME}", color = wm.dim, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().padding(8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }

@@ -23,7 +23,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Release key
+        id: key
+        env:
+          KS: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          PW: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "has=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "has=yes" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build release APK
+        env:
+          WEMAIL_KEYSTORE: ${{ runner.temp }}/release.jks
+          WEMAIL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -o pipefail
           chmod +x gradlew
@@ -35,6 +51,12 @@ jobs:
           { grep -E '^e: |error:|ERROR:|AAPT|Unresolved|status code 429' build.log; grep -A4 'What went wrong' build.log; } | head -40 | while IFS= read -r line; do
             echo "::error::${line}"
           done
+
+      - name: Stop without the release key
+        if: steps.key.outputs.has != 'yes'
+        run: |
+          echo "::error::Kod je preveden, ali nedostaju GitHub tajne RELEASE_KEYSTORE_B64 i/ili RELEASE_KEY_PASSWORD (Settings → Secrets and variables → Actions). APK se ne objavljuje."
+          exit 1
 
       - name: Read version
         id: ver
@@ -50,7 +72,7 @@ jobs:
           name: WeMail ${{ steps.ver.outputs.name }} (build ${{ github.run_number }})
           prerelease: true
           body: |
-            Testna verzija s lažnim računima i mailovima. Nije za stvarnu upotrebu.
+            WeMail s Gmail prijavom. Rana verzija u testiranju (Google: samo testni korisnici).
           files: WeMail-${{ steps.ver.outputs.name }}.apk
 
       - name: Keep latest APK on the apk branch

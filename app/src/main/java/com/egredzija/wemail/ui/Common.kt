@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.egredzija.wemail.WeMailApp
-import com.egredzija.wemail.data.FakeMail
 import com.egredzija.wemail.data.Store
 import com.egredzija.wemail.sync.Notifier
 import kotlinx.coroutines.Job
@@ -114,8 +113,8 @@ fun SplashScreen() {
 
 enum class SyncMode { LAUNCH, BUTTON, PULL }
 
-/** Lažna sinkronizacija: po računu pričeka malo i doda 1–3 lažna maila. */
-class SyncController(private val store: Store) {
+/** Sinkronizacija s Gmailom, račun po račun, s oblačićem i kvačicom kao prije. */
+class SyncController(private val store: Store, private val ctx: android.content.Context) {
     private val scope = MainScope()
     private var job: Job? = null
     var scopeId by mutableStateOf<String?>(null); private set
@@ -134,11 +133,19 @@ class SyncController(private val store: Store) {
         running = true; mode = m; scopeId = accountId; done.clear(); syncedLabel = null
         popup = m == SyncMode.BUTTON; popupDone = false
         job = scope.launch {
+            val errors = mutableListOf<String>()
             for (id in ids) {
-                delay(550)
-                FakeMail.generate(store, listOf(id), 1..3)
+                val name = store.value.accounts.find { it.id == id }?.name ?: ""
+                try {
+                    com.egredzija.wemail.mail.MailSync.syncAccount(ctx, store, id)
+                } catch (e: com.egredzija.wemail.mail.NeedsAuth) {
+                    errors += "$name: potrebna je ponovna prijava"
+                } catch (e: Exception) {
+                    errors += "$name: ${e.message ?: "greška"}"
+                }
                 done.add(id)
             }
+            if (errors.isNotEmpty()) android.widget.Toast.makeText(ctx, "Sinkronizacija nije uspjela\n" + errors.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
             delay(250)
             running = false
             syncedLabel = if (accountId == null) "Svi računi" else store.value.accounts.find { it.id == accountId }?.name

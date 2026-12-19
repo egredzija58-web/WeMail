@@ -1,11 +1,11 @@
 package com.egredzija.wemail.data
 
-/** Vrsta računa. U testnoj verziji prijava je lažna za sve. */
-enum class Provider(val label: String, val note: String) {
-    GMAIL("Gmail", "Prijava u aplikaciji, bez Google računa na telefonu"),
-    OUTLOOK("Outlook / Hotmail", "Microsoft prijava"),
-    YAHOO("Yahoo", "Prijava u aplikaciji"),
-    IMAP("Drugi (IMAP / POP3)", "Ručne postavke poslužitelja")
+/** Vrsta računa. Za sada radi samo Gmail (Google prijava); ostali dolaze kasnije. */
+enum class Provider(val label: String, val note: String, val ready: Boolean) {
+    GMAIL("Gmail", "Google račun s telefona, prijava preko Googlea", true),
+    OUTLOOK("Outlook / Hotmail", "Uskoro", false),
+    YAHOO("Yahoo", "Uskoro", false),
+    IMAP("Drugi (IMAP)", "Uskoro", false)
 }
 
 /** Način obavijesti po računu. Svaki ima svoj Android kanal. */
@@ -26,10 +26,12 @@ data class Account(
     val notif: NotifMode = NotifMode.SYSTEM,
     val pinnedFolders: Set<String> = setOf("inbox"),
     /** Jesu li mape računa otvorene u bočnom izborniku (pamti se). */
-    val foldersOpen: Boolean = true
+    val foldersOpen: Boolean = true,
+    /** Google traži ponovnu prijavu (istekla ili opozvana dozvola). */
+    val needsAuth: Boolean = false
 )
 
-enum class AttKind(val ext: String) { IMAGE("JPG"), PNG("PNG"), VIDEO("MP4"), PDF("PDF"), DOC("DOCX"), SHEET("XLSX"), ZIP("ZIP") }
+enum class AttKind(val ext: String) { IMAGE("JPG"), PNG("PNG"), VIDEO("MP4"), PDF("PDF"), DOC("DOCX"), SHEET("XLSX"), ZIP("ZIP"), FILE("DAT") }
 
 data class Attachment(
     val name: String,
@@ -39,7 +41,11 @@ data class Attachment(
     val c1: Long = 0xFF99C1F1,
     val c2: Long = 0xFF26A269,
     val pages: List<String> = emptyList(),
-    val duration: String = ""
+    val duration: String = "",
+    /** Gmail: id poruke i privitka za preuzimanje, te MIME vrsta. */
+    val remoteMsg: String = "",
+    val remoteId: String = "",
+    val mime: String = ""
 )
 
 data class Person(val name: String, val email: String, val color: Long)
@@ -56,7 +62,9 @@ data class Message(
     val quoteFrom: String = "",
     val attachments: List<Attachment> = emptyList(),
     /** Samo za moje mailove: sending | sent | failed. */
-    val status: String = "sent"
+    val status: String = "sent",
+    /** Message-ID zaglavlje (za odgovore u istom razgovoru). */
+    val rfcId: String = ""
 )
 
 data class Conversation(
@@ -69,7 +77,10 @@ data class Conversation(
     val pinned: Boolean = false,
     val muted: Boolean = false,
     val shade: Long? = null,
-    val group: Boolean = false
+    val group: Boolean = false,
+    /** Gmail thread id i njegov historyId (ako se nije promijenio, ne preuzima se ponovno). */
+    val remote: String = "",
+    val hist: String = ""
 ) {
     val last: Message get() = messages.last()
     val participants: List<Person> get() = messages.map { it.from }.distinctBy { it.email }
@@ -109,9 +120,7 @@ data class Settings(
     val allTabName: String = "Svi",
     val blocked: List<Blocked> = emptyList(),
     /** Prvi prikaz otvorenog razgovora: default (kao dosad, Poruke) | chat | full. Gumb u razgovoru i dalje mijenja prikaz. */
-    val threadView: String = "default",
-    /** Testna verzija: svako slanje završi s „Nije poslano”. */
-    val failSend: Boolean = false
+    val threadView: String = "default"
 )
 
 const val MAX_ACCOUNTS = 3

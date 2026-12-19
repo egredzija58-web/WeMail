@@ -1,30 +1,36 @@
 # WeMail
 
-Klijent e-pošte za Android, GTK4 / Adwaita izgled, više računa (Gmail i ostali) bez Google računa u sustavu.
+Klijent e-pošte za Android, GTK4 / Adwaita izgled, više računa (do 3), kartice računa na dnu.
 
-## Verzije 0.0.x: testna (dummy) verzija
+## Verzija 0.1.x: Gmail
 
-Ova verzija nema pravu e-poštu. Služi za isprobavanje izgleda i ponašanja:
+- **Gmail prijava** preko Googlea (Google Identity Services, AuthorizationClient): odabir Google računa s telefona i
+  Googleov prozor za dozvolu. Lozinka se nikad ne upisuje u WeMail. Opseg `https://mail.google.com/`.
+- **Sinkronizacija** preko Gmail API-ja: zadnjih 40 razgovora iz Pristigle pošte, 15 iz Poslanog i 10 iz Neželjene pošte.
+  Ručno (tipka gore lijevo, povuci listu i drži 2 s), pri pokretanju i automatski u pozadini (WorkManager) s obavijestima.
+- **Slanje i odgovaranje** preko Gmaila (u istom razgovoru), 5 s za poništavanje, Izlazna pošta za neposlane.
+- Pročitano / nepročitano, Arhiviraj, Neželjena pošta, Pristigla pošta i brisanje (u Gmailovo Smeće, s Poništi) idu i na Gmail.
+  Prikvačeno, utišano, sjenčanje i blokirani pošiljatelji su samo u WeMailu (blokirani idu u Neželjenu poštu).
+- Privici se preuzimaju i otvaraju u drugoj aplikaciji.
+- Outlook, Yahoo i IMAP dolaze kasnije.
 
-- **Lažno dodavanje računa**, najviše 3 (Gmail, Outlook, Yahoo, IMAP). Lozinka se ne provjerava i ne sprema.
-- **Lažni mailovi**: svaka ručna sinkronizacija (tipka gore lijevo ili „povuci listu i drži 2 s”) doda 1–3 maila po računu,
-  dio njih kao odgovori u postojećim razgovorima, neki s prilozima.
-- **Automatska sinkronizacija** (Postavke → Sinkronizacija) svaki put doda jedan lažni mail i pošalje obavijest.
-- Kartice računa na dnu, prikvačeni razgovori, sjenčanje, utišavanje, brisanje povlačenjem ulijevo.
-- Razgovor kao poruke ili kao cijeli mailovi, odgovor samo jednoj osobi, pregled priloga u aplikaciji.
-- Postavke izgleda (sustav / svijetla / tamna, boja naglaska kao u GNOME-u), izgled liste, obavijesti po računu i noćni mod.
+Svaki novi build dobiva sljedeći broj: 0.1.1, 0.1.2 …  (0.0.x je bila testna verzija s lažnim mailovima.)
 
-Svaki novi build testne verzije dobiva sljedeći broj: 0.0.2, 0.0.3 … do 0.0.99.
-Kad se ukloni testni dio i doda prava e-pošta, verzija prelazi na **0.1**.
+## Google Cloud
+
+Projekt **WeMail** (`wemail-518210`): Gmail API uključen, zaslon pristanka *External* u načinu *Testing*
+(prijava radi samo za testne korisnike dodane u Google Auth Platform → Audience), Android OAuth klijent
+`com.egredzija.wemail` sa SHA-1 pravog ključa.
 
 ## Preuzimanje
 
-Svaki push na `main` pokreće GitHub Actions koji izgradi APK i objavi ga pod **Releases** (označeno kao pre-release).
+Svaki push pokreće GitHub Actions koji izgradi potpisani APK i objavi ga pod **Releases** (ostaju zadnje dvije verzije).
 
 ## Potpisni ključ
 
-`app/dummy.keystore` služi **samo za testnu verziju** da se nove 0.0.x verzije instaliraju preko starih.
-Za 0.1 se radi novi ključ koji se drži u GitHub secretu, nikad u repozitoriju.
+Pravi ključ nije u repozitoriju. Build ga uzima iz GitHub tajni `RELEASE_KEYSTORE_B64` (keystore u base64) i
+`RELEASE_KEY_PASSWORD`. Bez njih build namjerno ne prolazi. Ključ čuvaj na sigurnom: bez njega se nove verzije
+ne mogu instalirati preko starih, a Google prijava ovisi o njegovom SHA-1 otisku.
 
 ## Boje
 
