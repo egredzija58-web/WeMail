@@ -70,7 +70,9 @@ data class Attachment(
     val remoteId: String = "",
     val mime: String = "",
     /** Content-ID ugrađene slike (cid:) u HTML-u maila; takvi privici se ne prikazuju u popisu. */
-    val cid: String = ""
+    val cid: String = "",
+    /** Privitak koji šaljem: content:// adresa datoteke na telefonu. */
+    val local: String = ""
 )
 
 data class Person(val name: String, val email: String, val color: Long)

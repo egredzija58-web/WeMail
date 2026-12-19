@@ -110,7 +110,14 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     // Pravi privitak (Gmail) se preuzme i otvori u vanjskoj aplikaciji; ugrađeni preglednik je za sada samo za stare primjere.
     fun openAtt(mi: Int, ai: Int) {
         val a = conv.messages.getOrNull(mi)?.attachments?.getOrNull(ai) ?: return
-        if (a.remoteId.isNotEmpty()) com.egredzija.wemail.mail.MailSync.openAttachment(ctx, store, conv.accountId, a) else viewer = mi to ai
+        when {
+            a.local.isNotEmpty() -> runCatching {
+                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse(a.local), a.mime.ifEmpty { "*/*" })
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            a.remoteId.isNotEmpty() -> com.egredzija.wemail.mail.MailSync.openAttachment(ctx, store, conv.accountId, a)
+            else -> viewer = mi to ai
+        }
     }
     var draft by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
@@ -260,7 +267,7 @@ private fun AttRow(a: Attachment, bg: Color, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClickLabel = t("Otvori {0}", a.name), onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(badgeColor(a.kind))), contentAlignment = Alignment.Center) {
-            Text(if (a.remoteId.isNotEmpty()) a.name.substringAfterLast('.', "").uppercase().take(4).ifEmpty { "DAT" } else a.kind.ext, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (a.remoteId.isNotEmpty() || a.local.isNotEmpty()) a.name.substringAfterLast('.', "").uppercase().take(4).ifEmpty { "DAT" } else a.kind.ext, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -275,13 +282,13 @@ private fun badgeColor(k: AttKind) = when (k) {
     AttKind.DOC -> 0xFF1C71D8; AttKind.SHEET -> 0xFF26A269; AttKind.ZIP -> 0xFF77767B; AttKind.FILE -> 0xFF6F8396
 }
 
-private fun metaOf(a: Attachment) = if (a.remoteId.isNotEmpty()) "${a.name.substringAfterLast('.', t("datoteka")).uppercase()} · ${a.size}" else when (a.kind) {
+private fun metaOf(a: Attachment) = if (a.remoteId.isNotEmpty() || a.local.isNotEmpty()) "${a.name.substringAfterLast('.', t("datoteka")).uppercase()} · ${a.size}" else when (a.kind) {
     AttKind.PDF -> t("PDF · {0} str. · {1}", a.pages.size, a.size)
     AttKind.VIDEO -> t("Video · {0} · {1}", a.duration, a.size)
     else -> "${a.kind.ext} · ${a.size}"
 }
 
-private fun isMedia(a: Attachment) = a.remoteId.isEmpty() && a.kind == AttKind.IMAGE || a.kind == AttKind.PNG || a.kind == AttKind.VIDEO
+private fun isMedia(a: Attachment) = a.remoteId.isEmpty() && a.local.isEmpty() && a.kind == AttKind.IMAGE || a.kind == AttKind.PNG || a.kind == AttKind.VIDEO
 
 /** Lažna slika: nebo i planine, ili skica stranice za PNG. */
 @Composable

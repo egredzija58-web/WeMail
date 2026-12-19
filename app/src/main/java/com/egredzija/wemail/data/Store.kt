@@ -172,10 +172,10 @@ class Store(context: Context) {
     }
 
     /** Vraća (id razgovora, id poruke). */
-    fun newConversation(accountId: String, to: String, subject: String, body: String): Pair<String, String>? {
+    fun newConversation(accountId: String, to: String, subject: String, body: String, html: String = "", atts: List<Attachment> = emptyList()): Pair<String, String>? {
         val acc = value.accounts.find { it.id == accountId } ?: return null
         val me = Person("Ja", acc.email, 0xFF3584E4)
-        val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, status = "sending")
+        val msg = Message(UUID.randomUUID().toString(), me, true, listOf(to), System.currentTimeMillis(), body, status = "sending", html = html, attachments = atts)
         val conv = Conversation(UUID.randomUUID().toString(), accountId, subject.ifBlank { "(bez teme)" }, "sent", listOf(msg), unread = false)
         update { s -> s.copy(conversations = listOf(conv) + s.conversations) }
         return conv.id to msg.id
@@ -249,11 +249,11 @@ class Store(context: Context) {
 
     private fun encAtt(a: Attachment) = JSONObject().put("n", a.name).put("k", a.kind.name).put("s", a.size)
         .put("c1", a.c1).put("c2", a.c2).put("p", JSONArray(a.pages)).put("d", a.duration)
-        .put("rm", a.remoteMsg).put("ri", a.remoteId).put("mime", a.mime).put("cid", a.cid)
+        .put("rm", a.remoteMsg).put("ri", a.remoteId).put("mime", a.mime).put("cid", a.cid).put("local", a.local)
 
     private fun decAtt(o: JSONObject) = Attachment(o.getString("n"), runCatching { AttKind.valueOf(o.getString("k")) }.getOrDefault(AttKind.FILE), o.getString("s"),
         o.optLong("c1", 0xFF99C1F1), o.optLong("c2", 0xFF26A269), o.optJSONArray("p").strs(), o.optString("d"),
-        o.optString("rm"), o.optString("ri"), o.optString("mime"), o.optString("cid"))
+        o.optString("rm"), o.optString("ri"), o.optString("mime"), o.optString("cid"), o.optString("local"))
 
     private fun encMsg(m: Message) = JSONObject().put("id", m.id).put("from", encPerson(m.from)).put("mine", m.mine)
         .put("to", JSONArray(m.to)).put("t", m.time).put("b", m.body).put("sig", m.signature)

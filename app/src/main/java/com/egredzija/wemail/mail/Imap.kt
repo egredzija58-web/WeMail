@@ -305,7 +305,8 @@ object ImapMail {
     }
 
     /** Šalje SMTP-om; kod vlastitog poslužitelja sprema kopiju u Poslano (Yahoo i Outlook to rade sami). */
-    fun send(store: Store, acc: Account, to: List<String>, cc: List<String>, subject: String, body: String, replyTo: String?): String {
+    fun send(store: Store, acc: Account, to: List<String>, cc: List<String>, subject: String, body: String, replyTo: String?,
+             html: String = "", files: List<MailSync.OutFile> = emptyList()): String {
         val sess = session(acc)
         val m = MimeMessage(sess)
         m.setFrom(InternetAddress(acc.email))
@@ -313,7 +314,23 @@ object ImapMail {
         if (cc.isNotEmpty()) m.setRecipients(javax.mail.Message.RecipientType.CC, cc.joinToString(","))
         m.setSubject(subject, "UTF-8")
         if (!replyTo.isNullOrEmpty()) { m.setHeader("In-Reply-To", replyTo); m.setHeader("References", replyTo) }
-        m.setText(body, "UTF-8")
+        if (html.isBlank() && files.isEmpty()) m.setText(body, "UTF-8")
+        else {
+            val alt = javax.mail.internet.MimeMultipart("alternative").apply {
+                addBodyPart(javax.mail.internet.MimeBodyPart().apply { setText(body, "UTF-8") })
+                if (html.isNotBlank()) addBodyPart(javax.mail.internet.MimeBodyPart().apply { setContent("<html><body>$html</body></html>", "text/html; charset=UTF-8") })
+            }
+            val mixed = javax.mail.internet.MimeMultipart("mixed")
+            mixed.addBodyPart(javax.mail.internet.MimeBodyPart().apply { setContent(alt) })
+            files.forEach { f ->
+                mixed.addBodyPart(javax.mail.internet.MimeBodyPart().apply {
+                    dataHandler = javax.activation.DataHandler(javax.mail.util.ByteArrayDataSource(f.bytes, f.mime))
+                    fileName = MimeUtility.encodeText(f.name, "UTF-8", null)
+                    disposition = Part.ATTACHMENT
+                })
+            }
+            m.setContent(mixed)
+        }
         m.sentDate = Date()
         m.saveChanges()
         try {

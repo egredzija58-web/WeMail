@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.egredzija.wemail.ui
 
 import com.egredzija.wemail.i18n.t
@@ -22,6 +23,10 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +54,26 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     var pickFrom by remember { mutableStateOf(false) }
     var to by remember { mutableStateOf(args.to) }
     var subject by remember { mutableStateOf(args.subject) }
-    var body by remember { mutableStateOf(args.body) }
+    val editor = remember { EditorState() }
+    val atts = remember { androidx.compose.runtime.mutableStateListOf<com.egredzija.wemail.data.Attachment>() }
     val acc = state.accounts.find { it.id == from } ?: state.accounts.first()
     val canSend = to.isNotBlank()
+    // Odabir privitaka (jedan ili više); dozvola čitanja ostaje dok se mail ne pošalje.
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { u ->
+            runCatching { ctx.contentResolver.takePersistableUriPermission(u, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            var name = "file"; var size = 0L
+            ctx.contentResolver.query(u, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = c.getString(it) ?: name }
+                    c.getColumnIndex(android.provider.OpenableColumns.SIZE).takeIf { it >= 0 }?.let { size = c.getLong(it) }
+                }
+            }
+            val mime = ctx.contentResolver.getType(u) ?: "application/octet-stream"
+            val human = when { size >= 1_048_576 -> String.format(java.util.Locale.ROOT, "%.1f MB", size / 1_048_576.0); size >= 1024 -> "${size / 1024} KB"; else -> "$size B" }
+            if (atts.none { it.local == u.toString() }) atts += com.egredzija.wemail.data.Attachment(name, com.egredzija.wemail.data.AttKind.FILE, human, mime = mime, local = u.toString())
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(wm.view).imePadding()) {
         HeaderBar(t("Novi mail"),
@@ -60,10 +82,14 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 Box(Modifier.padding(end = 4.dp).height(36.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (canSend) wm.accentFill else mix(wm.header, wm.fg, 0.12f))
                     .clickable(enabled = canSend) {
-                        store.newConversation(acc.id, to.trim(), subject.trim(), body.trim())?.let { (cid, mid) ->
-                            Outbox.send(store, ctx, Outbox.Item(cid, mid, acc.id, acc.name, to.trim(), subject.trim().ifBlank { t("(bez teme)") }, body.trim(), newConv = true))
+                        editor.html { html ->
+                            val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+                            val cleanHtml = if (plain.isEmpty() && html.replace(Regex("<[^>]+>"), "").isBlank()) "" else html
+                            store.newConversation(acc.id, to.trim(), subject.trim(), plain, cleanHtml, atts.toList())?.let { (cid, mid) ->
+                                Outbox.send(store, ctx, Outbox.Item(cid, mid, acc.id, acc.name, to.trim(), subject.trim().ifBlank { t("(bez teme)") }, plain, newConv = true))
+                            }
+                            back()
                         }
-                        back()
                     }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                     Text(t("Pošalji"), color = if (canSend) Color.White else wm.dim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
@@ -89,12 +115,22 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
             Field(t("Tema"), subject, { subject = it }, bold = true)
             Divider()
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(18.dp)) {
-            if (body.isEmpty()) Text(t("Napiši poruku…"), color = wm.dim, fontSize = 15.sp)
-            BasicTextField(body, { body = it }, textStyle = TextStyle(color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp),
-                cursorBrush = SolidColor(wm.accentText), modifier = Modifier.fillMaxSize())
+        EditorToolbar(editor) { picker.launch(arrayOf("*/*")) }
+        // Privici koji idu s mailom
+        if (atts.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            atts.forEach { a ->
+                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(mix(wm.view, wm.fg, 0.08f)).padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.AttachFile, null, tint = wm.dim, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("${a.name} · ${a.size}", color = wm.fg, fontSize = 13.sp, maxLines = 1, modifier = Modifier.widthIn(max = 220.dp),
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    IconBtn(Icons.Filled.Close, t("Ukloni privitak {0}", a.name)) { atts.remove(a) }
+                }
+            }
         }
-        Text(t("Mail se šalje preko Gmaila. 5 sekundi nakon slanja možeš ga poništiti."), color = wm.dim, fontSize = 12.sp,
+        RichEditor(editor, textToHtml(args.body), t("Napiši poruku…"), Modifier.weight(1f).fillMaxWidth())
+        Text(t("5 sekundi nakon slanja mail možeš poništiti."), color = wm.dim, fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(wm.header).padding(14.dp))
     }
 }

@@ -84,11 +84,30 @@ class GmailApi(private val token: String) {
     fun trash(threadId: String) { call("POST", "/threads/$threadId/trash", JSONObject()) }
     fun untrash(threadId: String) { call("POST", "/threads/$threadId/untrash", JSONObject()) }
 
-    /** Šalje gotov MIME mail. Vraća (id poruke, id razgovora). */
+    /** Šalje gotov MIME mail (do 35 MB, preko upload adrese). Vraća (id poruke, id razgovora). */
     fun send(mime: ByteArray, threadId: String?): Pair<String, String> {
+        if (mime.size > 3_000_000) return upload(mime, threadId)
         val body = JSONObject().put("raw", Base64.encodeToString(mime, Base64.URL_SAFE or Base64.NO_WRAP))
         if (!threadId.isNullOrEmpty()) body.put("threadId", threadId)
         val o = JSONObject(call("POST", "/messages/send", body))
+        return o.getString("id") to o.getString("threadId")
+    }
+
+    private fun upload(mime: ByteArray, threadId: String?): Pair<String, String> {
+        val boundary = "wm_up_" + System.nanoTime()
+        val meta = JSONObject().apply { if (!threadId.isNullOrEmpty()) put("threadId", threadId) }.toString()
+        val c = URL("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 20_000; c.readTimeout = 120_000
+        c.setRequestProperty("Authorization", "Bearer $token")
+        c.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+        c.outputStream.use { o ->
+            o.write("--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$boundary\r\nContent-Type: message/rfc822\r\n\r\n".toByteArray())
+            o.write(mime); o.write("\r\n--$boundary--\r\n".toByteArray())
+        }
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        if (code !in 200..299) throw HttpError(code, runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault("HTTP $code"))
+        val o = JSONObject(text)
         return o.getString("id") to o.getString("threadId")
     }
 
@@ -292,8 +311,41 @@ object MailSync {
         else cleaned.filter { it.folder == "inbox" && it.unread }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
     }
 
-    private fun mime(from: String, to: List<String>, cc: List<String>, subject: String, body: String, replyTo: String?): ByteArray {
+    /** Privitak za slanje: naziv, MIME vrsta i sadržaj. */
+    class OutFile(val name: String, val mime: String, val bytes: ByteArray)
+
+    /** Pročitaj privitke s telefona (content://). */
+    fun readLocal(ctx: Context, atts: List<Attachment>): List<OutFile> = atts.filter { it.local.isNotEmpty() }.map { a ->
+        val bytes = ctx.contentResolver.openInputStream(android.net.Uri.parse(a.local))?.use { it.readBytes() }
+            ?: throw IOException(t("Privitak se ne može pročitati: {0}", a.name))
+        OutFile(a.name, a.mime.ifEmpty { "application/octet-stream" }, bytes)
+    }
+
+    private fun mime(from: String, to: List<String>, cc: List<String>, subject: String, body: String, replyTo: String?,
+                     html: String = "", files: List<OutFile> = emptyList()): ByteArray {
         fun enc(s: String) = "=?UTF-8?B?" + Base64.encodeToString(s.toByteArray(), Base64.NO_WRAP) + "?="
+        fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.DEFAULT).replace("\n", "\r\n")
+        if (html.isNotBlank() || files.isNotEmpty()) {
+            val mixed = "wm_mix_" + System.nanoTime(); val alt = "wm_alt_" + System.nanoTime()
+            val sb = StringBuilder()
+            sb.append("From: ").append(from).append("\r\n")
+            sb.append("To: ").append(to.joinToString(", ")).append("\r\n")
+            if (cc.isNotEmpty()) sb.append("Cc: ").append(cc.joinToString(", ")).append("\r\n")
+            sb.append("Subject: ").append(enc(subject)).append("\r\n")
+            if (!replyTo.isNullOrEmpty()) sb.append("In-Reply-To: ").append(replyTo).append("\r\nReferences: ").append(replyTo).append("\r\n")
+            sb.append("MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$mixed\"\r\n\r\n")
+            sb.append("--$mixed\r\nContent-Type: multipart/alternative; boundary=\"$alt\"\r\n\r\n")
+            sb.append("--$alt\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n").append(b64(body.toByteArray())).append("\r\n")
+            if (html.isNotBlank()) sb.append("--$alt\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+                .append(b64("<html><body>$html</body></html>".toByteArray())).append("\r\n")
+            sb.append("--$alt--\r\n")
+            files.forEach { f ->
+                sb.append("--$mixed\r\nContent-Type: ${f.mime}; name=\"${enc(f.name)}\"\r\nContent-Disposition: attachment; filename=\"${enc(f.name)}\"\r\n")
+                sb.append("Content-Transfer-Encoding: base64\r\n\r\n").append(b64(f.bytes)).append("\r\n")
+            }
+            sb.append("--$mixed--\r\n")
+            return sb.toString().toByteArray()
+        }
         val sb = StringBuilder()
         sb.append("From: ").append(from).append("\r\n")
         sb.append("To: ").append(to.joinToString(", ")).append("\r\n")
@@ -324,13 +376,13 @@ object MailSync {
         if (to.isEmpty()) throw IOException(t("Nema primatelja"))
         val replyTo = earlier.lastOrNull { it.rfcId.isNotEmpty() }?.rfcId
         if (acc.isImap) {
-            val rfc = ImapMail.send(store, acc, to, cc, subject, m.body, replyTo)
+            val rfc = ImapMail.send(store, acc, to, cc, subject, m.body, replyTo, m.html, readLocal(ctx, m.attachments))
             val root = c.remote.ifEmpty { rfc.trim().removePrefix("<").removeSuffix(">").lowercase() }
             store.updateConv(convId) { cv -> cv.copy(remote = root, messages = cv.messages.map { if (it.id == msgId) it.copy(status = "sent", to = to + cc, rfcId = rfc) else it }) }
             return@withContext msgId
         }
         val api = GmailApi(token(ctx, store, acc))
-        val (newId, threadId) = api.send(mime(acc.email, to, cc, subject, m.body, replyTo), c.remote.ifEmpty { null })
+        val (newId, threadId) = api.send(mime(acc.email, to, cc, subject, m.body, replyTo, m.html, readLocal(ctx, m.attachments)), c.remote.ifEmpty { null })
         store.updateConv(convId) { cv ->
             cv.copy(remote = threadId, messages = cv.messages.map { if (it.id == msgId) it.copy(id = newId, status = "sent", to = to + cc) else it })
         }
