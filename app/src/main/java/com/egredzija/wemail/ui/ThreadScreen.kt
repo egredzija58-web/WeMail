@@ -106,17 +106,34 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     fun jumpTo(target: Int) { single?.let { jumps.add(it) }; single = target }
     fun closeSingle() { single = jumps.removeLastOrNull() }
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var realView by remember { mutableStateOf<Pair<Attachment, java.io.File>?>(null) }
+    var fileLoading by remember { mutableStateOf(false) }
+    val viewScope = rememberCoroutineScope()
     val ctx = LocalContext.current
     // Pravi privitak (Gmail) se preuzme i otvori u vanjskoj aplikaciji; ugrađeni preglednik je za sada samo za stare primjere.
     fun openAtt(mi: Int, ai: Int) {
         val a = conv.messages.getOrNull(mi)?.attachments?.getOrNull(ai) ?: return
+        val real = a.local.isNotEmpty() || a.remoteId.isNotEmpty()
         when {
+            !real -> viewer = mi to ai
+            // Slike, PDF, tekst i video otvaraju se u aplikaciji.
+            viewKind(a) != null -> {
+                fileLoading = true
+                viewScope.launch {
+                    val f = runCatching {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            if (a.local.isNotEmpty()) localCopy(ctx, a) else com.egredzija.wemail.mail.MailSync.attachmentFile(ctx, store, conv.accountId, a)
+                        }
+                    }
+                    fileLoading = false
+                    f.onSuccess { realView = a to it }.onFailure { Toast.makeText(ctx, t("Preuzimanje nije uspjelo: {0}", it.message), Toast.LENGTH_LONG).show() }
+                }
+            }
             a.local.isNotEmpty() -> runCatching {
                 ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse(a.local), a.mime.ifEmpty { "*/*" })
                     .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            a.remoteId.isNotEmpty() -> com.egredzija.wemail.mail.MailSync.openAttachment(ctx, store, conv.accountId, a)
-            else -> viewer = mi to ai
+            else -> com.egredzija.wemail.mail.MailSync.openAttachment(ctx, store, conv.accountId, a)
         }
     }
     var draft by remember { mutableStateOf("") }
@@ -125,8 +142,9 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         Outbox.restoreDraft?.let { (cid, text) -> if (cid == convId) { draft = text; Outbox.restoreDraft = null } }
     }
     // Natrag (tipka ili gesta s ruba) zatvara korak po korak: prilog, pitanje, cijeli mail, pa tek onda razgovor.
-    androidx.activity.compose.BackHandler(enabled = menu || viewer != null || askFor != null || single != null) {
+    androidx.activity.compose.BackHandler(enabled = menu || realView != null || viewer != null || askFor != null || single != null) {
         when {
+            realView != null -> realView = null
             menu -> menu = false
             viewer != null -> viewer = null
             askFor != null -> askFor = null
@@ -198,6 +216,10 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             }
         } }
 
+        realView?.let { (a, f) -> FileViewer(a, f) { realView = null } }
+        if (fileLoading) Box(Modifier.fillMaxSize().background(Color(0x88000000)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(color = Color.White)
+        }
         viewer?.let { (mi, ai) -> conv.messages.getOrNull(mi)?.let { m ->
             AttachmentViewer(m, ai, onIndex = { viewer = mi to it }, onClose = { viewer = null })
         } }

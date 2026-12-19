@@ -165,6 +165,8 @@ internal val EN: Map<String, String> = mapOf(
     "Prijavi se ponovno" to "Sign in again",
     "Prijava…" to "Signing in…",
     "Jezik" to "Language",
+    "Datoteka se ne može prikazati." to "The file can't be shown.",
+    "{0} str." to "{0} pages",
     "Dodaj privitak" to "Add attachment",
     "Podebljano" to "Bold",
     "Kurziv" to "Italic",
