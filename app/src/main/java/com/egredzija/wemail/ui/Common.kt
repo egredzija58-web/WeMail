@@ -127,6 +127,12 @@ class SyncController(private val store: Store, private val ctx: android.content.
     var syncedLabel by mutableStateOf<String?>(null); private set
     /** Broj računa u tekućoj sinkronizaciji (za zelenu traku napretka). */
     var total by mutableStateOf(0); private set
+    /** Račun koji se upravo sinkronizira (ispod kruga u prozoru sinkronizacije). */
+    var current by mutableStateOf<String?>(null); private set
+    /** Greška za prozor sinkronizacije (ostaje dok se ne zatvori). */
+    var error by mutableStateOf<String?>(null); private set
+
+    fun closePopup() { popup = false; popupDone = false; error = null }
 
     /** [accountId] null = svi računi. */
     fun start(accountId: String?, m: SyncMode) {
@@ -134,11 +140,12 @@ class SyncController(private val store: Store, private val ctx: android.content.
         val ids = store.value.accounts.map { it.id }.filter { accountId == null || it == accountId }
         if (ids.isEmpty()) return
         running = true; mode = m; scopeId = accountId; done.clear(); syncedLabel = null; total = ids.size
-        popup = m == SyncMode.BUTTON; popupDone = false
+        popup = m == SyncMode.BUTTON || m == SyncMode.PULL; popupDone = false; error = null
         job = scope.launch {
             val errors = mutableListOf<String>()
             for (id in ids) {
                 val name = store.value.accounts.find { it.id == id }?.name ?: ""
+                current = name
                 try {
                     com.egredzija.wemail.mail.MailSync.syncAccount(ctx, store, id)
                 } catch (e: com.egredzija.wemail.mail.NeedsAuth) {
@@ -148,11 +155,15 @@ class SyncController(private val store: Store, private val ctx: android.content.
                 }
                 done.add(id)
             }
-            if (errors.isNotEmpty()) android.widget.Toast.makeText(ctx, t("Sinkronizacija nije uspjela\n") + errors.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
+            current = null
+            if (errors.isNotEmpty() && !popup) android.widget.Toast.makeText(ctx, t("Sinkronizacija nije uspjela\n") + errors.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
             delay(250)
             running = false
             syncedLabel = if (accountId == null) t("Svi računi") else store.value.accounts.find { it.id == accountId }?.name
-            if (popup) { popupDone = true; delay(1600); popup = false; popupDone = false }
+            if (popup) {
+                if (errors.isNotEmpty()) error = errors.joinToString("\n")
+                else { popupDone = true; delay(1200); closePopup() }
+            }
             delay(1000)
             syncedLabel = null
         }

@@ -15,6 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.scale
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -219,7 +222,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             }
         } else hold = 0f
     }
-    LaunchedEffect(sync.running) { if (!sync.running) pull = 0f else if (sync.mode == SyncMode.PULL) pull = pullPx }
+    LaunchedEffect(sync.running) { pull = 0f } // sinkronizaciju prikazuje prozor kao u gWorku
     val conn = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -451,9 +454,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         }
 
         // Prozor sinkronizacije (tipka gore lijevo)
-        AnimatedVisibility(sync.popup, enter = fadeIn() + scaleIn(initialScale = 0.95f), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) {
-            SyncPopup(sync, accounts)
-        }
+        if (sync.popup) SyncDialog(sync)
 
         // Poništi brisanje
         undo?.let { d ->
@@ -712,31 +713,43 @@ private fun Fab(hidden: Boolean, moveLeft: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Prozor sinkronizacije kao u gWorku: vrteći krug s nazivom računa, zatim zelena kvačica koja sama nestane. */
 @Composable
-private fun SyncPopup(sync: SyncController, accounts: List<Account>) {
+private fun SyncDialog(sync: SyncController) {
     val wm = LocalWm.current
-    val ok = wm.successBg
-    Column(
-        Modifier.width(280.dp).clip(RoundedCornerShape(16.dp)).background(wm.popover).border(1.dp, wm.border, RoundedCornerShape(16.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (sync.popupDone) Box(Modifier.size(36.dp).clip(CircleShape).background(fit(ok, Color.White, Color.Black)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
-            } else CircularProgressIndicator(Modifier.size(30.dp), color = wm.accentText, strokeWidth = 3.dp)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(if (sync.popupDone) t("Sve je sinkronizirano") else t("Sinkronizacija"), color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(if (sync.popupDone) t("Svi računi su ažurni") else t("{0} od {1} računa gotovo", sync.done.size, accounts.size), color = wm.dim, fontSize = 12.sp)
-            }
-        }
-        accounts.forEach { a ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SolidBadge(a.name, Color(a.color), 20.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(a.name, color = wm.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (a.id in sync.done || sync.popupDone) Icon(Icons.Filled.Check, t("Gotovo"), tint = wm.success, modifier = Modifier.size(18.dp))
-                else CircularProgressIndicator(Modifier.size(16.dp), color = wm.dim, strokeWidth = 2.dp)
+    val err = sync.error
+    androidx.compose.ui.window.Dialog(onDismissRequest = { if (!sync.running) sync.closePopup() }) {
+        Column(
+            Modifier.width(230.dp).clip(RoundedCornerShape(20.dp)).background(wm.header).padding(horizontal = 20.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            when {
+                err != null -> {
+                    Box(Modifier.size(56.dp).clip(CircleShape).background(wm.errorBg), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
+                    Text(t("Sinkronizacija nije uspjela"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = wm.fg, textAlign = TextAlign.Center)
+                    Text(err, fontSize = 13.sp, color = wm.dim, textAlign = TextAlign.Center, maxLines = 5)
+                    PillButton(t("Zatvori"), primary = false, modifier = Modifier.fillMaxWidth()) { sync.closePopup() }
+                }
+                sync.popupDone -> {
+                    var shown by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { shown = true }
+                    val sc by animateFloatAsState(if (shown) 1f else 0.5f, label = "pop")
+                    Box(Modifier.size(56.dp).scale(sc).clip(CircleShape).background(wm.successBg), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
+                    Text(t("Sinkronizirano"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = wm.fg)
+                }
+                else -> {
+                    CircularProgressIndicator(Modifier.size(56.dp), color = wm.accentText, strokeWidth = 5.dp, trackColor = mix(wm.header, wm.fg, 0.1f))
+                    Text(t("Sinkronizacija…"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = wm.fg)
+                    // Naziv računa koji se upravo sinkronizira, izmjenjuje se kako ide.
+                    androidx.compose.animation.AnimatedContent(sync.current ?: "", label = "acc",
+                        transitionSpec = { (fadeIn() + androidx.compose.animation.slideInVertically { it / 2 }) togetherWith (fadeOut() + androidx.compose.animation.slideOutVertically { -it / 2 }) }) { name ->
+                        Text(name, fontSize = 13.sp, color = wm.dim, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
     }
