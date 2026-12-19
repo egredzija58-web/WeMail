@@ -38,6 +38,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.outlined.Forward
@@ -183,7 +185,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
 
         single?.let { idx -> conv.messages.getOrNull(idx)?.let { m ->
             androidx.compose.runtime.key(idx) {
-            SingleMail(conv, m, idx, loadInline = { a -> com.egredzija.wemail.mail.MailSync.attachmentFile(ctx, store, conv.accountId, a) }, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> openAtt(idx, a) },
+            SingleMail(conv, m, idx, web = state.settings.mailWeb, onToggleWeb = { store.settings { it.copy(mailWeb = !it.mailWeb) } }, loadInline = { a -> com.egredzija.wemail.mail.MailSync.attachmentFile(ctx, store, conv.accountId, a) }, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> openAtt(idx, a) },
                 onReply = { push(Screen.Compose(conv.accountId, m.from.email, "Re: " + conv.subject)) },
                 onForward = { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, m.body)) })
             }
@@ -418,12 +420,12 @@ private fun quotedIndex(conv: Conversation, idx: Int): Int? {
 }
 
 @Composable
-private fun SingleMail(conv: Conversation, m: Message, idx: Int, loadInline: (Attachment) -> java.io.File?, onBack: () -> Unit, onQuote: (() -> Unit)?, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
+private fun SingleMail(conv: Conversation, m: Message, idx: Int, web: Boolean, onToggleWeb: () -> Unit, loadInline: (Attachment) -> java.io.File?, onBack: () -> Unit, onQuote: (() -> Unit)?, onMenu: () -> Unit, onName: () -> Unit, onAtt: (Int) -> Unit, onReply: () -> Unit, onForward: () -> Unit) {
     val wm = LocalWm.current
     Column(Modifier.fillMaxSize().background(wm.view).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
         HeaderBar(conv.subject, t("Mail {0} od {1}", idx + 1, conv.messages.size), start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag na razgovor"), onClick = onBack) },
             end = { IconBtn(Icons.Outlined.Menu, t("Izbornik maila"), onClick = onMenu) })
-        if (m.html.isNotBlank()) {
+        if (web && m.html.isNotBlank()) {
             // Cijeli mail kao HTML (slike, tablice, gumbi); zaglavlje i privici ostaju izvan njega.
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth().clickable(onClick = onName).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -458,8 +460,18 @@ private fun SingleMail(conv: Conversation, m: Message, idx: Int, loadInline: (At
             MediaGrid(m, 2, onAtt)
             m.attachments.withIndex().filter { !isMedia(it.value) && it.value.cid.isEmpty() }.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
         }
-        Row(Modifier.fillMaxWidth().background(wm.header).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().background(wm.header).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PillButton(t("Odgovori"), modifier = Modifier.weight(1f), onClick = onReply)
+            // Okrugli gumb: web prikaz (kao u pregledniku) ↔ samo tekst.
+            val ctx = LocalContext.current
+            Box(Modifier.size(48.dp).clip(CircleShape).background(if (web && m.html.isNotBlank()) wm.accentFill else mix(wm.header, wm.fg, 0.1f))
+                .clickable(onClickLabel = if (web) t("Prikaži kao tekst") else t("Prikaži kao web stranicu")) {
+                    if (m.html.isBlank()) Toast.makeText(ctx, t("Ovaj mail je samo tekst; web prikaz nije dostupan."), Toast.LENGTH_SHORT).show()
+                    else onToggleWeb()
+                }, contentAlignment = Alignment.Center) {
+                Icon(if (web && m.html.isNotBlank()) Icons.Outlined.Language else Icons.AutoMirrored.Outlined.Notes, null,
+                    tint = if (web && m.html.isNotBlank()) Color.White else wm.fg, modifier = Modifier.size(22.dp))
+            }
             PillButton(t("Proslijedi"), primary = false, modifier = Modifier.weight(1f), onClick = onForward)
         }
     }

@@ -158,7 +158,9 @@ data class Settings(
     /** Pri pokretanju provjeri ima li nova verzija na GitHubu. */
     val autoUpdate: Boolean = true,
     /** Redoslijed liste: time (zadano, najnovije prvo) | oldest | account | sender | attachments. */
-    val sort: String = "time"
+    val sort: String = "time",
+    /** Otvoreni mail: true = web prikaz (HTML kao u pregledniku), false = samo tekst. */
+    val mailWeb: Boolean = true
 )
 
 
