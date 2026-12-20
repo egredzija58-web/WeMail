@@ -1,5 +1,12 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.zIndex
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.contentDescription
@@ -230,7 +237,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     var subtitle = if (tabAcc == null) t("{0} · {1} nepročitano", if (accounts.size == 1) t("{0} račun", accounts.size) else t("{0} računa", accounts.size), unreadOf(null))
         else t("{0} · {1} nepročitano", tabAcc.email, unreadOf(tabAcc.id))
     if (folder?.second == "bulk") { title = t("Obavijesti i newsletteri"); subtitle = t("{0} razgovora · {1} nepročitano", bulkList.size, bulkList.count { it.unread }) }
-    else folder?.let { (a, f) -> if (f != "inbox") { title = t("Folder: {0}", FOLDERS.find { it.first == f }?.second ?: f); subtitle = accById[a]?.email ?: "" } }
+    else folder?.let { (a, f) -> if (f != "inbox") { title = t("Folder: {0}", FOLDERS.find { it.first == f }?.second ?: f.removePrefix("c:")); subtitle = accById[a]?.email ?: "" } }
     var subColor: Color? = null
     if (selecting) { title = t("Označeno: {0}", selected.size); subtitle = t("Dodirni mailove za označavanje") }
 
@@ -369,6 +376,16 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                         bottomStart = if (atFirstEdge) 0.dp else 14.dp, bottomEnd = if (atLastEdge) 0.dp else 14.dp)).background(wm.view)) {
+                        // Odjeljci na vrhu liste: Inbox, Prikvačeno, Obavijesti; svaki se može sakriti (podigne se iza trake).
+                        val mainView = folder == null
+                        val st = state.settings
+                        if (mainView) SectionBar(st.showInbox, st.showPinned, st.showBulk, pinned.isNotEmpty(), bulkList.isNotEmpty(),
+                            onInbox = { store.settings { it.copy(showInbox = !it.showInbox) } },
+                            onPinned = { store.settings { it.copy(showPinned = !it.showPinned) } },
+                            onBulk = { store.settings { it.copy(showBulk = !it.showBulk) } })
+                        AnimatedVisibility(!mainView || st.showPinned, enter = expandVertically(expandFrom = Alignment.Top) + slideInVertically { -it },
+                            exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { -it }) {
+                        Column {
                         if (pinned.isNotEmpty()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))) {
                                 Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -389,9 +406,14 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                             }
                             Divider()
                         }
-                        if (folder == null && bulkList.isNotEmpty()) {
-                            BulkGroupRow(bulkList) { folder = "" to "bulk" }
-                            Divider()
+                        }
+                        }
+                        AnimatedVisibility(folder == null && bulkList.isNotEmpty() && st.showBulk, enter = expandVertically(expandFrom = Alignment.Top) + slideInVertically { -it },
+                            exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { -it }) {
+                            Column {
+                                BulkGroupRow(bulkList) { folder = "" to "bulk" }
+                                Divider()
+                            }
                         }
                         // Donji rub vidljivog dijela liste: zaobljeni kutovi uvučenog bloka pročitanih (5 dp od ruba).
                         val listClip = remember(density) {
@@ -406,6 +428,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 10.dp).clip(listClip)) {
+                            AnimatedVisibility(!mainView || st.showInbox, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize().nestedScroll(conn).offset { IntOffset(0, (pull * 0.6f).roundToInt()) },
@@ -458,6 +481,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                     }
                                 }
                                 item { Spacer(Modifier.height(90.dp)) }
+                            }
                             }
                             PullIndicator(pull, pullPx, hold, sync.running && sync.mode == SyncMode.PULL)
                         }
@@ -682,6 +706,29 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
 }
 
 private fun it_acc(c: Conversation, folder: Pair<String, String>?) = folder == null || folder.first.isEmpty() || c.accountId == folder.first
+
+/** Traka s odjeljcima: dodir sakrije ili prikaže odjeljak (strelica pokazuje stanje). */
+@Composable
+private fun SectionBar(inbox: Boolean, pinned: Boolean, bulk: Boolean, hasPinned: Boolean, hasBulk: Boolean,
+                       onInbox: () -> Unit, onPinned: () -> Unit, onBulk: () -> Unit) {
+    val wm = LocalWm.current
+    @Composable
+    fun Seg(label: String, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+        Row(modifier.clip(RoundedCornerShape(10.dp)).background(if (on && enabled) mix(wm.view, wm.fg, 0.08f) else Color.Transparent)
+            .clickable(enabled = enabled, role = Role.Switch, onClickLabel = label, onClick = onClick).padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = if (!enabled) wm.dim.copy(alpha = 0.5f) else if (on) wm.fg else wm.dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Icon(if (on) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null,
+                tint = if (!enabled) wm.dim.copy(alpha = 0.5f) else if (on) wm.accentText else wm.dim, modifier = Modifier.size(18.dp))
+        }
+    }
+    Row(Modifier.fillMaxWidth().zIndex(1f).background(wm.view).padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Seg(t("Inbox"), inbox, true, Modifier.weight(1f), onInbox)
+        Seg(t("Prikvačeno"), pinned, hasPinned, Modifier.weight(1f), onPinned)
+        Seg(t("Obavijesti"), bulk, hasBulk, Modifier.weight(1f), onBulk)
+    }
+    Divider()
+}
 
 /** Jedan red za sve obavijesti i newslettere: tko šalje i koliko ih je nepročitano. */
 @Composable
@@ -980,6 +1027,32 @@ private fun FolderDrawer(
     val wm = LocalWm.current
     val single = tab != null
     val list = accounts.filter { !single || it.id == tab }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var newFor by remember { mutableStateOf<Account?>(null) }
+    var newName by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    newFor?.let { a ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { if (!creating) newFor = null }) {
+            Column(Modifier.width(290.dp).clip(RoundedCornerShape(20.dp)).background(wm.card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("Nova mapa"), color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(a.name + " · " + a.email, color = wm.dim, fontSize = 12.sp)
+                androidx.compose.foundation.text.BasicTextField(newName, { newName = it }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = wm.fg, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(wm.accentText),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(mix(wm.card, wm.fg, 0.08f)).padding(12.dp))
+                PillButton(if (creating) t("Stvaram…") else t("Stvori mapu"), enabled = newName.isNotBlank() && !creating, modifier = Modifier.fillMaxWidth()) {
+                    creating = true
+                    scope.launch {
+                        runCatching { com.egredzija.wemail.mail.MailSync.createFolder(ctx.applicationContext, store, a.id, newName) }
+                            .onSuccess { android.widget.Toast.makeText(ctx, t("Mapa {0} je stvorena", newName.trim()), android.widget.Toast.LENGTH_SHORT).show(); newFor = null }
+                            .onFailure { android.widget.Toast.makeText(ctx, t("Mapa se ne može stvoriti: {0}", it.message), android.widget.Toast.LENGTH_LONG).show() }
+                        creating = false
+                    }
+                }
+                PillButton(t("Odustani"), primary = false, enabled = !creating, modifier = Modifier.fillMaxWidth()) { newFor = null }
+            }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxHeight()) {
         Column(Modifier.fillMaxWidth().fillMaxHeight().background(wm.bg)) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1002,9 +1075,14 @@ private fun FolderDrawer(
                             Text(a.name, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(a.email, color = wm.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        // Nova mapa za ovaj račun.
+                        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = t("Nova mapa")) { newName = ""; newFor = a }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.CreateNewFolder, t("Nova mapa"), tint = wm.accentText, modifier = Modifier.size(22.dp))
+                        }
                         if (!single) Icon(Icons.Filled.KeyboardArrowDown, null, tint = wm.dim, modifier = Modifier.rotate(if (isOpen) 180f else 0f))
                     }
-                    val shown = if (isOpen) FOLDERS else FOLDERS.filter { it.first in a.pinnedFolders }
+                    val all = FOLDERS + a.folders.map { Triple(it.id, it.name, Icons.Outlined.Folder) }
+                    val shown = if (isOpen) all else all.filter { it.first in a.pinnedFolders }
                     shown.forEach { (id, name, icon) ->
                         val on = folder?.first == a.id && folder?.second == id
                         val pinnedF = id in a.pinnedFolders

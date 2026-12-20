@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -76,28 +78,59 @@ fun ExtraSettings(store: Store) {
     GroupTitle(t("Potpisi"))
     var editing by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
+    var loadingSig by remember { mutableStateOf<String?>(null) }
+    var imageFor by remember { mutableStateOf<String?>(null) }
+    // Slika u potpisu: smanji na najviše 480 px širine i spremi u potpis (pri slanju postaje ugrađena slika maila).
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val id = imageFor; imageFor = null
+        if (uri != null && id != null) scope.launch {
+            val img = withContext(Dispatchers.IO) { runCatching { sigImage(ctx, uri) }.getOrNull() }
+            if (img == null) Toast.makeText(ctx, t("Slika se ne može učitati"), Toast.LENGTH_SHORT).show()
+            else store.updateAccount(id) { it.copy(signature = (if (it.signature.isBlank()) "" else it.signature + "<br>") + img) }
+        }
+    }
     BoxedList {
         state.accounts.forEachIndexed { i, a ->
             if (i > 0) Divider()
-            ActionRow(a.name, if (a.signature.isBlank()) t("Bez potpisa") else sigToText(a.signature).lines().take(2).joinToString(" · "),
+            val imgs = sigImages(a.signature)
+            ActionRow(a.name, if (a.signature.isBlank()) t("Bez potpisa") else sigToText(a.signature).lines().filter { it.isNotBlank() }.take(2).joinToString(" · ")
+                .ifBlank { t("Samo slika") } + if (imgs.isNotEmpty()) "  🖼" else "",
                 leading = { SolidBadge(a.name, Color(a.color), 30.dp) }) {
                 if (editing == a.id) editing = null else { editing = a.id; draft = sigToText(a.signature) }
+            }
+            if (loadingSig == a.id) Row(Modifier.padding(start = 58.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(color = wm.accentFill, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                Text(t("Učitavam…"), color = wm.dim, fontSize = 13.sp)
             }
             if (editing == a.id) Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicTextField(draft, { draft = it }, textStyle = TextStyle(color = wm.fg, fontSize = 14.sp), cursorBrush = SolidColor(wm.accentText),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp).clip(RoundedCornerShape(10.dp)).background(mix(wm.card, wm.fg, 0.08f)).padding(12.dp))
-                if (a.signature.contains("<img", true) || a.signature.contains("<a ", true))
-                    Text(t("Potpis iz Gmaila ima slike ili poveznice. Spremanjem ovdje postaje običan tekst."), color = wm.dim, fontSize = 12.sp)
+                // Slike u potpisu (pregled; dodir uklanja).
+                imgs.forEach { tag ->
+                    val bmp = remember(tag) { sigBitmap(tag) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, modifier = Modifier.heightIn(max = 90.dp).weight(1f, fill = false))
+                        else Text(t("Slika s poveznicom"), color = wm.dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                        Text(t("Ukloni"), color = wm.error, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { store.updateAccount(a.id) { it.copy(signature = it.signature.replace(tag, "")) } }.padding(8.dp))
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton(t("Spremi"), modifier = Modifier.weight(1f)) {
-                        store.updateAccount(a.id) { it.copy(signature = textToSig(draft)) }; editing = null
+                        // Tekst se zamijeni, slike ostaju.
+                        store.updateAccount(a.id) { it.copy(signature = (textToSig(draft) + sigImages(it.signature).joinToString("") { "<br>$it" }).removePrefix("<br>")) }
+                        editing = null
                     }
-                    if (a.provider == Provider.GMAIL) PillButton(t("Iz Gmaila"), primary = false, modifier = Modifier.weight(1f)) {
-                        scope.launch {
-                            val sig = runCatching { MailSync.importSignature(ctx.applicationContext, store, a.id, force = true) }.getOrNull()
-                            Toast.makeText(ctx, if (sig.isNullOrBlank()) t("U Gmailu nema potpisa") else t("Potpis je preuzet iz Gmaila"), Toast.LENGTH_SHORT).show()
-                            editing = null
-                        }
+                    PillButton(t("Slika"), primary = false, modifier = Modifier.weight(1f)) { imageFor = a.id; picker.launch("image/*") }
+                }
+                if (a.provider == Provider.GMAIL) PillButton(t("Preuzmi iz Gmaila"), primary = false, enabled = loadingSig == null, modifier = Modifier.fillMaxWidth()) {
+                    editing = null; loadingSig = a.id
+                    scope.launch {
+                        val sig = runCatching { MailSync.importSignature(ctx.applicationContext, store, a.id, force = true) }.getOrNull()
+                        loadingSig = null
+                        Toast.makeText(ctx, if (sig.isNullOrBlank()) t("U Gmailu nema potpisa") else t("Potpis je preuzet iz Gmaila"), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -160,4 +193,26 @@ fun ExtraSettings(store: Store) {
     }
     Text(t("Kopija ne sadrži lozinke ni mailove: mailovi su na poslužitelju i ponovno se preuzmu nakon prijave."),
         color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(6.dp))
+}
+
+/** Oznake <img> u potpisu. */
+fun sigImages(html: String): List<String> = Regex("<img[^>]*>", RegexOption.IGNORE_CASE).findAll(html).map { it.value }.toList()
+
+/** Pregled slike iz potpisa (samo za data: slike). */
+fun sigBitmap(tag: String): android.graphics.Bitmap? = runCatching {
+    val data = Regex("base64,([^\"']+)").find(tag)!!.groupValues[1]
+    val b = android.util.Base64.decode(data, android.util.Base64.DEFAULT)
+    android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)
+}.getOrNull()
+
+/** Slika iz galerije → <img> s data: sadržajem, najviše 480 px široka. */
+fun sigImage(ctx: android.content.Context, uri: android.net.Uri): String {
+    val src = ctx.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) } ?: error("slika")
+    val w = minOf(480, src.width)
+    val bmp = if (src.width > w) android.graphics.Bitmap.createScaledBitmap(src, w, src.height * w / src.width, true) else src
+    val out = java.io.ByteArrayOutputStream()
+    val png = bmp.hasAlpha()
+    bmp.compress(if (png) android.graphics.Bitmap.CompressFormat.PNG else android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+    val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+    return "<img src=\"data:image/${if (png) "png" else "jpeg"};base64,$b64\" width=\"${bmp.width / 2}\" style=\"max-width:100%\">"
 }

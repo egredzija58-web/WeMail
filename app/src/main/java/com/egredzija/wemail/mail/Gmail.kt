@@ -12,6 +12,7 @@ import com.egredzija.wemail.data.Account
 import com.egredzija.wemail.data.AttKind
 import com.egredzija.wemail.data.Attachment
 import com.egredzija.wemail.data.Conversation
+import com.egredzija.wemail.data.CustomFolder
 import com.egredzija.wemail.data.Message
 import com.egredzija.wemail.data.Person
 import com.egredzija.wemail.data.Remote
@@ -98,6 +99,13 @@ class GmailApi(private val token: String) {
     }
 
     fun trash(threadId: String) { call("POST", "/threads/$threadId/trash", JSONObject()) }
+
+    /** Nova oznaka (mapa); vraća njezin id. Ako već postoji, vrati postojeću. */
+    fun createLabel(name: String): String {
+        val list = JSONObject(call("GET", "/labels")).optJSONArray("labels")
+        if (list != null) for (i in 0 until list.length()) list.getJSONObject(i).let { if (it.optString("name").equals(name, true)) return it.getString("id") }
+        return JSONObject(call("POST", "/labels", JSONObject().put("name", name).put("labelListVisibility", "labelShow").put("messageListVisibility", "show"))).getString("id")
+    }
     fun untrash(threadId: String) { call("POST", "/threads/$threadId/untrash", JSONObject()) }
 
     /** Šalje gotov MIME mail (do 35 MB, preko upload adrese). Vraća (id poruke, id razgovora). */
@@ -258,9 +266,11 @@ object GmailParse {
             )
         }
         if (out.isEmpty()) return null
+        val custom = acc.folders.firstOrNull { it.rid in labels }
         val folder = when {
             "SPAM" in labels -> "spam"
             "INBOX" in labels -> "inbox"
+            custom != null -> custom.id
             out.all { it.mine } -> "sent"
             else -> "archive"
         }
@@ -279,6 +289,16 @@ object GmailParse {
 /** Sinkronizacija i slanje za Gmail račune. */
 object MailSync {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Nova mapa na poslužitelju i u računu. */
+    suspend fun createFolder(ctx: Context, store: Store, accountId: String, name: String) = withContext(Dispatchers.IO) {
+        val acc = store.value.accounts.find { it.id == accountId } ?: return@withContext
+        val clean = name.trim()
+        require(clean.isNotEmpty())
+        if (acc.folders.any { it.name.equals(clean, true) }) return@withContext
+        val rid = if (acc.isImap) ImapMail.createFolder(store, acc, clean) else GmailApi(token(ctx, store, acc)).createLabel(clean)
+        store.updateAccount(acc.id) { it.copy(folders = it.folders + CustomFolder(clean, rid), pinnedFolders = it.pinnedFolders + "c:$clean") }
+    }
 
     /** Preuzmi potpis iz Gmail postavki ako račun još nema svoj potpis. */
     suspend fun importSignature(ctx: Context, store: Store, accountId: String, force: Boolean = false): String? = withContext(Dispatchers.IO) {
@@ -321,7 +341,8 @@ object MailSync {
         val acc = store.value.accounts.find { it.id == accountId } ?: return@withContext emptyList()
         if (acc.isImap) return@withContext ImapMail.sync(store, acc.id)
         val api = GmailApi(token(ctx, store, acc))
-        val ids = (api.threads("INBOX", 40) + api.threads("SENT", 15) + api.threads("SPAM", 10)).distinctBy { it.first }
+        val ids = (api.threads("INBOX", 40) + api.threads("SENT", 15) + api.threads("SPAM", 10) +
+            acc.folders.flatMap { f -> runCatching { api.threads(f.rid, 20) }.getOrDefault(emptyList()) }).distinctBy { it.first }
         val old = store.value.conversations.filter { it.accountId == acc.id }
         val oldByRemote = old.filter { it.remote.isNotEmpty() }.associateBy { it.remote }
         val known = old.flatMap { c -> c.messages.map { it.id } }.toSet()
@@ -367,8 +388,23 @@ object MailSync {
         OutFile(a.name, a.mime.ifEmpty { "application/octet-stream" }, bytes)
     }
 
+    class Inline(val cid: String, val mime: String, val bytes: ByteArray)
+
+    /** Slike ugrađene kao data: (npr. u potpisu) → ugrađeni dijelovi maila s cid: poveznicom (inače ih mnogi programi ne prikažu). */
+    fun extractInline(html: String): Pair<String, List<Inline>> {
+        val out = mutableListOf<Inline>()
+        val re = Regex("src=([\"'])data:(image/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\\s]+)\\1")
+        val res = re.replace(html) { m ->
+            val cid = "wmimg${out.size}.${System.nanoTime()}@wemail"
+            runCatching { out += Inline(cid, m.groupValues[2], Base64.decode(m.groupValues[3].replace(Regex("\\s"), ""), Base64.DEFAULT)) }
+                .map { "src=\"cid:$cid\"" }.getOrDefault(m.value)
+        }
+        return res to out
+    }
+
     private fun mime(from: String, to: List<String>, cc: List<String>, subject: String, body: String, replyTo: String?,
-                     html: String = "", files: List<OutFile> = emptyList()): ByteArray {
+                     html0: String = "", files: List<OutFile> = emptyList()): ByteArray {
+        val (html, inlines) = extractInline(html0)
         fun enc(s: String) = "=?UTF-8?B?" + Base64.encodeToString(s.toByteArray(), Base64.NO_WRAP) + "?="
         fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.DEFAULT).replace("\n", "\r\n")
         if (html.isNotBlank() || files.isNotEmpty()) {
@@ -382,8 +418,17 @@ object MailSync {
             sb.append("MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$mixed\"\r\n\r\n")
             sb.append("--$mixed\r\nContent-Type: multipart/alternative; boundary=\"$alt\"\r\n\r\n")
             sb.append("--$alt\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n").append(b64(body.toByteArray())).append("\r\n")
-            if (html.isNotBlank()) sb.append("--$alt\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+            if (html.isNotBlank() && inlines.isEmpty()) sb.append("--$alt\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
                 .append(b64("<html><body>$html</body></html>".toByteArray())).append("\r\n")
+            if (html.isNotBlank() && inlines.isNotEmpty()) {
+                val rel = "wm_rel_" + System.nanoTime()
+                sb.append("--$alt\r\nContent-Type: multipart/related; boundary=\"$rel\"\r\n\r\n")
+                sb.append("--$rel\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n").append(b64("<html><body>$html</body></html>".toByteArray())).append("\r\n")
+                inlines.forEach { i ->
+                    sb.append("--$rel\r\nContent-Type: ${i.mime}\r\nContent-ID: <${i.cid}>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n").append(b64(i.bytes)).append("\r\n")
+                }
+                sb.append("--$rel--\r\n")
+            }
             sb.append("--$alt--\r\n")
             files.forEach { f ->
                 sb.append("--$mixed\r\nContent-Type: ${f.mime}; name=\"${enc(f.name)}\"\r\nContent-Disposition: attachment; filename=\"${enc(f.name)}\"\r\n")
@@ -500,6 +545,7 @@ object MailSync {
 
     /** Promjene iz aplikacije (pročitano, mape, brisanje) šalju se na Gmail u pozadini. */
     fun remote(ctx: Context, store: Store) = object : Remote {
+        private fun acc(c: Conversation) = store.value.accounts.find { it.id == c.accountId }
         private fun run(c: Conversation, imap: (() -> Unit)? = null, f: (GmailApi) -> Unit) {
             if (c.remote.isEmpty()) return
             val acc = store.value.accounts.find { it.id == c.accountId } ?: return
@@ -515,6 +561,7 @@ object MailSync {
                 "inbox" -> it.modify(c.remote, listOf("INBOX"), listOf("SPAM"))
                 "archive" -> it.modify(c.remote, emptyList(), listOf("INBOX", "SPAM"))
                 "spam" -> it.modify(c.remote, listOf("SPAM"), listOf("INBOX"))
+                else -> acc(c)?.folders?.find { f -> f.id == folder }?.let { f -> it.modify(c.remote, listOf(f.rid), listOf("INBOX", "SPAM")) }
             }
         }
         override fun trash(c: Conversation) = run(c, { ImapMail.trash(store, c) }) { it.trash(c.remote) }

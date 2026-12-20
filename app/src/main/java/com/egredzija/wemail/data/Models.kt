@@ -52,7 +52,9 @@ data class Account(
     /** Potpis (HTML) koji WeMail dodaje u nove mailove i odgovore s ovog računa. */
     val signature: String = "",
     /** Je li potpis već jednom pokušan preuzeti iz Gmaila. */
-    val sigImported: Boolean = false
+    val sigImported: Boolean = false,
+    /** Vlastite mape (Gmail oznake / IMAP mape); u razgovoru folder = "c:" + naziv. */
+    val folders: List<CustomFolder> = emptyList()
 ) {
     val isImap: Boolean get() = provider != Provider.GMAIL
 }
@@ -61,6 +63,9 @@ data class Account(
  * Pravilo za dolazne mailove: ako pošiljatelj ili tema sadrže [text], napravi [action].
  * action: archive | spam | read | bulk | pin | mute | shade | trash
  */
+/** Vlastita mapa: naziv i id na poslužitelju (Gmail label id; za IMAP naziv mape). */
+data class CustomFolder(val name: String, val rid: String) { val id: String get() = "c:$name" }
+
 data class Rule(val id: String, val field: String, val text: String, val action: String, val shade: Long? = null, val on: Boolean = true)
 
 
@@ -188,6 +193,8 @@ data class Settings(
     val instant: Boolean = true,
     /** Obavijesti i newsletteri skupljeni u jedan red na vrhu liste. */
     val groupBulk: Boolean = true,
+    /** Odjeljci na vrhu liste: sakriveni ili prikazani. */
+    val showInbox: Boolean = true, val showPinned: Boolean = true, val showBulk: Boolean = true,
     val rules: List<Rule> = emptyList()
 )
 

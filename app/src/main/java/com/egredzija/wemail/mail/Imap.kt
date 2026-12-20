@@ -179,8 +179,8 @@ object ImapMail {
         val me = acc.email.lowercase()
         val raws = withStore(store, acc) { s ->
             val r = roles(s)
-            listOf("inbox" to 40, "sent" to 15, "spam" to 10).flatMap { (role, max) ->
-                val name = r[role] ?: return@flatMap emptyList()
+            (listOf("inbox" to 40, "sent" to 15, "spam" to 10) + acc.folders.map { it.id to 20 }).flatMap { (role, max) ->
+                val name = (if (role.startsWith("c:")) acc.folders.find { it.id == role }?.rid else r[role]) ?: return@flatMap emptyList()
                 val f = s.getFolder(name) as IMAPFolder
                 if (!f.exists()) return@flatMap emptyList()
                 f.open(Folder.READ_ONLY)
@@ -234,7 +234,8 @@ object ImapMail {
         return raws.groupBy { it.root }.map { (root, list) ->
             val msgs = list.map { it.msg }.distinctBy { it.rfcId.ifEmpty { it.id } }.sortedBy { it.time }
             val roles = list.map { it.role }.toSet()
-            val folder = when { "inbox" in roles -> "inbox"; "spam" in roles -> "spam"; msgs.all { it.mine } -> "sent"; else -> "archive" }
+            val folder = when { "inbox" in roles -> "inbox"; "spam" in roles -> "spam"; roles.any { it.startsWith("c:") } -> roles.first { it.startsWith("c:") }
+                msgs.all { it.mine } -> "sent"; else -> "archive" }
             val others = msgs.filter { !it.mine }.map { it.from.email.lowercase() }.toSet() + msgs.flatMap { it.to }.map { it.lowercase() }.filter { it != me }
             val subject = list.minByOrNull { it.msg.time }?.subject?.ifBlank { null } ?: t("(bez teme)")
             Conversation(
@@ -313,7 +314,11 @@ object ImapMail {
     fun move(store: Store, c: Conversation, folder: String) {
         perFolder(store, c, { true }) { s, f, msgs ->
             val r = roles(s)
-            val target = when (folder) { "inbox" -> "INBOX"; "spam" -> r["spam"] ?: "Junk"; else -> r["archive"] ?: "Archive" }
+            val target = when {
+                folder == "inbox" -> "INBOX"; folder == "spam" -> r["spam"] ?: "Junk"
+                folder.startsWith("c:") -> store.value.accounts.find { it.id == c.accountId }?.folders?.find { it.id == folder }?.rid ?: folder.removePrefix("c:")
+                else -> r["archive"] ?: "Archive"
+            }
             if (f.fullName == r["sent"] || f.fullName.equals(target, true)) return@perFolder
             moveTo(s, f, msgs, target)
         }
@@ -352,9 +357,20 @@ object ImapMail {
         if (!replyTo.isNullOrEmpty()) { m.setHeader("In-Reply-To", replyTo); m.setHeader("References", replyTo) }
         if (html.isBlank() && files.isEmpty()) m.setText(body, "UTF-8")
         else {
+            val (cleanHtml, inlines) = MailSync.extractInline(html)
             val alt = javax.mail.internet.MimeMultipart("alternative").apply {
                 addBodyPart(javax.mail.internet.MimeBodyPart().apply { setText(body, "UTF-8") })
-                if (html.isNotBlank()) addBodyPart(javax.mail.internet.MimeBodyPart().apply { setContent("<html><body>$html</body></html>", "text/html; charset=UTF-8") })
+                val htmlPart = javax.mail.internet.MimeBodyPart().apply { setContent("<html><body>$cleanHtml</body></html>", "text/html; charset=UTF-8") }
+                if (cleanHtml.isNotBlank() && inlines.isEmpty()) addBodyPart(htmlPart)
+                if (cleanHtml.isNotBlank() && inlines.isNotEmpty()) addBodyPart(javax.mail.internet.MimeBodyPart().apply {
+                    setContent(javax.mail.internet.MimeMultipart("related").apply {
+                        addBodyPart(htmlPart)
+                        inlines.forEach { i -> addBodyPart(javax.mail.internet.MimeBodyPart().apply {
+                            dataHandler = javax.activation.DataHandler(javax.mail.util.ByteArrayDataSource(i.bytes, i.mime))
+                            setHeader("Content-ID", "<${i.cid}>"); disposition = Part.INLINE
+                        }) }
+                    })
+                })
             }
             val mixed = javax.mail.internet.MimeMultipart("mixed")
             mixed.addBodyPart(javax.mail.internet.MimeBodyPart().apply { setContent(alt) })
@@ -403,5 +419,13 @@ object ImapMail {
             val m = f.getMessageByUID(uid ?: return@withStore emptyMap()) ?: return@withStore emptyMap()
             names.mapNotNull { n -> m.getHeader(n)?.firstOrNull()?.let { n.lowercase() to MimeUtility.unfold(it) } }.toMap()
         } finally { runCatching { f.close(false) } }
+    }
+
+    /** Nova IMAP mapa; vraća puni naziv. */
+    fun createFolder(store: Store, acc: Account, name: String): String = withStore(store, acc) { s ->
+        val sep = runCatching { s.defaultFolder.separator }.getOrDefault('/')
+        val f = s.getFolder(name.replace('/', sep))
+        if (!f.exists()) f.create(Folder.HOLDS_MESSAGES)
+        f.fullName
     }
 }

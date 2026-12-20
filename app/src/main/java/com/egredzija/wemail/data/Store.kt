@@ -248,6 +248,7 @@ class Store(context: Context) {
         .put("pinned", JSONArray(a.pinnedFolders.toList())).put("fOpen", a.foldersOpen).put("reauth", a.needsAuth)
         .put("auth", a.auth).put("iHost", a.imapHost).put("iPort", a.imapPort).put("sHost", a.smtpHost).put("sPort", a.smtpPort)
         .put("user", a.user).put("secret", a.secret).put("sig", a.signature).put("sigImp", a.sigImported)
+        .put("folders", JSONArray().apply { a.folders.forEach { put(JSONObject().put("n", it.name).put("r", it.rid)) } })
 
     private fun decAcc(o: JSONObject) = Account(
         o.getString("id"), o.getString("name"), o.getString("email"),
@@ -257,7 +258,8 @@ class Store(context: Context) {
         o.optBoolean("fOpen", true),
         o.optBoolean("reauth"),
         o.optString("auth", "gis"), o.optString("iHost"), o.optInt("iPort", 993), o.optString("sHost"), o.optInt("sPort", 465),
-        o.optString("user"), o.optString("secret"), o.optString("sig"), o.optBoolean("sigImp")
+        o.optString("user"), o.optString("secret"), o.optString("sig"), o.optBoolean("sigImp"),
+        o.optJSONArray("folders").objs().map { CustomFolder(it.getString("n"), it.optString("r")) }
     )
 
     private fun encPerson(p: Person) = JSONObject().put("n", p.name).put("e", p.email).put("c", p.color)
@@ -334,6 +336,7 @@ class Store(context: Context) {
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
         .put("threadView", s.threadView).put("lang", s.lang).put("autoUpdate", s.autoUpdate).put("sort", s.sort).put("mailWeb", s.mailWeb).put("batteryAsked", s.batteryAsked).put("newestFirst", s.newestFirst).put("drawerSide", s.drawerSide)
         .put("instant", s.instant).put("groupBulk", s.groupBulk)
+        .put("showInbox", s.showInbox).put("showPinned", s.showPinned).put("showBulk", s.showBulk)
         .put("rules", JSONArray().apply { s.rules.forEach { r -> put(JSONObject().put("id", r.id).put("f", r.field).put("t", r.text).put("a", r.action).put("on", r.on).apply { r.shade?.let { put("sh", it) } }) } })
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
@@ -355,6 +358,7 @@ class Store(context: Context) {
         drawerSide = o.optString("drawerSide", "right"),
         instant = o.optBoolean("instant", true),
         groupBulk = o.optBoolean("groupBulk", true),
+        showInbox = o.optBoolean("showInbox", true), showPinned = o.optBoolean("showPinned", true), showBulk = o.optBoolean("showBulk", true),
         rules = o.optJSONArray("rules").objs().map { Rule(it.getString("id"), it.optString("f", "from"), it.optString("t"), it.optString("a", "archive"),
             if (it.has("sh")) it.getLong("sh") else null, it.optBoolean("on", true)) },
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }

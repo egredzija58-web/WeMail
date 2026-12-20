@@ -1,5 +1,10 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import com.egredzija.wemail.i18n.t
 import android.app.TimePickerDialog
 import android.content.Intent
@@ -272,10 +277,27 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
             Spacer(Modifier.height(20.dp))
             val danger = wm.errorBg
             val dangerBg = mix(wm.card, danger, if (wm.dark) 0.2f else 0.1f)
+            // Prvi dodir naoruža tipku; zatim je treba držati 3 sekunde (traka se puni), da se ne aktivira slučajno.
+            val hold = remember { androidx.compose.animation.core.Animatable(0f) }
+            val holdScope = rememberCoroutineScope()
             Box(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp)).background(dangerBg)
-                .clickable(role = Role.Button) { if (confirmReset) { store.resetSettings(); SyncWorker.schedule(ctx, store.value.settings); confirmReset = false } else confirmReset = true },
+                .drawBehind { drawRect(danger.copy(alpha = 0.55f), size = size.copy(width = size.width * hold.value)) }
+                .pointerInput(confirmReset) {
+                    detectTapGestures(onPress = {
+                        if (!confirmReset) { tryAwaitRelease(); confirmReset = true; return@detectTapGestures }
+                        val job = holdScope.launch {
+                            hold.snapTo(0f)
+                            hold.animateTo(1f, androidx.compose.animation.core.tween(3000, easing = androidx.compose.animation.core.LinearEasing))
+                            store.resetSettings(); SyncWorker.schedule(ctx, store.value.settings); confirmReset = false
+                            android.widget.Toast.makeText(ctx, t("Postavke su poništene"), android.widget.Toast.LENGTH_SHORT).show()
+                            hold.snapTo(0f)
+                        }
+                        tryAwaitRelease()
+                        if (job.isActive) { job.cancel(); holdScope.launch { hold.animateTo(0f, androidx.compose.animation.core.tween(250)) } }
+                    })
+                },
                 contentAlignment = Alignment.Center) {
-                Text(if (confirmReset) t("Dodirni još jednom za potvrdu") else t("Poništi sve postavke"), color = wm.error,
+                Text(if (confirmReset) t("Drži 3 sekunde za potvrdu") else t("Poništi sve postavke"), color = wm.error,
                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
             Text(t("Vraća izgled, izgled liste, sinkronizaciju, obavijesti, noćni mod i boje kartica. Računi, mailovi i blokirani ostaju."),

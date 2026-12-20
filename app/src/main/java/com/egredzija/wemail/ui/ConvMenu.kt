@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Rule
 import androidx.compose.material.icons.outlined.Unsubscribe
 import androidx.compose.material.icons.outlined.Deselect
@@ -108,7 +109,7 @@ fun ConvMenu(
             "folders" -> {
                 SubHeader(t("Premjesti u mapu"), acc?.let { "${it.name} · ${it.email}" } ?: "") { page = "main" }
                 Divider()
-                FOLDERS.filter { it.first in MOVE_TARGETS }.forEach { (id, name, icon) ->
+                (FOLDERS.filter { it.first in MOVE_TARGETS } + (acc?.folders ?: emptyList()).map { Triple(it.id, it.name, Icons.Outlined.Folder) }).forEach { (id, name, icon) ->
                     val here = c.folder == id
                     MenuItem(icon, if (here) t("{0} (ovdje je sad)", name) else name, if (here) wm.dim else wm.fg, enabled = !here) {
                         val from = c.folder
@@ -278,7 +279,9 @@ fun BulkMenu(ids: List<String>, store: Store, onClearAll: () -> Unit, onDone: (U
         if (page == "folders") {
             SubHeader(t("Premjesti u mapu"), t("Označeno: {0}", convs.size)) { page = "main" }
             Divider()
-            FOLDERS.filter { it.first in MOVE_TARGETS }.forEach { (id, name, icon) ->
+            // Vlastite mape samo kad su svi označeni s istog računa.
+            val oneAcc = convs.map { it.accountId }.distinct().singleOrNull()?.let { id -> store.value.accounts.find { it.id == id } }
+            (FOLDERS.filter { it.first in MOVE_TARGETS } + (oneAcc?.folders ?: emptyList()).map { Triple(it.id, it.name, Icons.Outlined.Folder) }).forEach { (id, name, icon) ->
                 MenuItem(icon, name, wm.fg) {
                     val from = convs.associate { it.id to it.folder }
                     convs.forEach { store.moveConv(it.id, id) }
