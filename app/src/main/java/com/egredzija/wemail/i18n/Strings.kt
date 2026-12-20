@@ -461,4 +461,5 @@ internal val EN: Map<String, String> = mapOf(
     "Skica" to "Draft",
     "Sakrij adrese" to "Hide addresses",
     "Prikaži adrese" to "Show addresses",
+    "Skicu možeš dovršiti kasnije iz Arhive." to "You can finish the draft later from Archive.",
 )

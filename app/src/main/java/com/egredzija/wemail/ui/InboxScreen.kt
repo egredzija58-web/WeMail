@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -550,7 +551,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             if (prog > 0f) {
                 val pShape = if (leftSide) RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp) else RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)
                 Box(Modifier.offset { IntOffset(panelX.roundToInt(), 0) }.width(panelW).fillMaxHeight().clip(pShape)
-                    .border(2.dp, wm.accentFill.copy(alpha = prog), pShape)) {
+                    .border(2.dp, wm.accentFill, pShape)) {
                     FolderDrawer(store, accounts, tab, folder,
                         onPick = { a, f -> folder = if (f == "inbox" && tab != null) null else a to f; drawer = false },
                         onSettings = { drawer = false; push(Screen.Settings) },
@@ -558,11 +559,11 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 }
             }
             val hW = with(density) { 50.dp.toPx() }
-            val overlap = with(density) { 4.dp.toPx() }
-            // Zatvoren: ručka je uz rub zaslona; otvoren: uz rub izbornika.
+            val overlap = with(density) { 2.dp.toPx() }
+            // Ručka je spojena s izbornikom: prekriva njegov obrub na mjestu spoja, pa obrub ide oko oboje.
             val hX = if (leftSide) panelX + panelPx - overlap else panelX - hW + overlap
             Box(Modifier.align(Alignment.CenterStart).offset { IntOffset(hX.roundToInt(), 0) }) {
-                DrawerHandle(leftSide, accounts, open = drawer, borderAlpha = 1f - prog) { drawer = !drawer }
+                DrawerHandle(leftSide, accounts, open = drawer, prog = prog) { drawer = !drawer }
             }
         }
 
@@ -596,7 +597,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
 
 /** Ručka izbornika: narančasti rub, siva unutra, krugovi s početnim slovom i bojom računa, zupčanik postavki na dnu. */
 @Composable
-private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, borderAlpha: Float, onToggle: () -> Unit) {
+private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, prog: Float, onToggle: () -> Unit) {
     val wm = LocalWm.current
     val density = LocalDensity.current
     var drag by remember(open) { mutableFloatStateOf(0f) }
@@ -613,9 +614,26 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
         .clickable(onClickLabel = if (open) t("Zatvori") else t("Mape i računi"), role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = t("Mape i računi") },
         contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd) {
-        Column(Modifier.offset(x = if (left) (-4).dp else 4.dp).width(36.dp).clip(shape)
-            .background(if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f))
-            .border(2.dp, wm.accentFill.copy(alpha = borderAlpha), shape).padding(vertical = 11.dp),
+        val closedBg = if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f)
+        val line = wm.accentFill
+        Column(Modifier.width(36.dp).clip(shape)
+            // Otvorena ručka dobije boju izbornika, da izgledaju kao jedan prozor.
+            .background(mix(closedBg, wm.bg, prog))
+            .drawBehind {
+                // Obrub samo na tri strane (gore, vanjski rub, dolje); strana uz izbornik ostaje otvorena.
+                val sw = 2.dp.toPx(); val rr = 16.dp.toPx(); val h = size.height; val w = size.width; val o = sw / 2
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    if (!left) {
+                        moveTo(w, o); lineTo(rr, o); arcTo(androidx.compose.ui.geometry.Rect(o, o, 2 * rr - o, 2 * rr - o), 270f, -90f, false)
+                        lineTo(o, h - rr); arcTo(androidx.compose.ui.geometry.Rect(o, h - 2 * rr + o, 2 * rr - o, h - o), 180f, -90f, false); lineTo(w, h - o)
+                    } else {
+                        moveTo(0f, o); lineTo(w - rr, o); arcTo(androidx.compose.ui.geometry.Rect(w - 2 * rr + o, o, w - o, 2 * rr - o), 270f, 90f, false)
+                        lineTo(w - o, h - rr); arcTo(androidx.compose.ui.geometry.Rect(w - 2 * rr + o, h - 2 * rr + o, w - o, h - o), 0f, 90f, false); lineTo(0f, h - o)
+                    }
+                }
+                drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+            }
+            .padding(vertical = 11.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
             accounts.take(8).forEach { a ->
                 val c = fit(Color(a.color), Color.White, Color.Black)

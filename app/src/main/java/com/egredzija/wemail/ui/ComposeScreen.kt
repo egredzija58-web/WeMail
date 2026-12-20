@@ -213,18 +213,21 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
             modifier = Modifier.fillMaxWidth().background(wm.header).padding(14.dp))
     }
     preview?.let { (a, f) -> FileViewer(a, f) { preview = null } }
-    if (askExit) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { askExit = false },
-        containerColor = wm.card,
-        title = { Text(t("Zatvoriti mail?"), color = wm.fg) },
-        text = { Text(t("Mail možeš spremiti kao skicu u Arhivu i kasnije ga dovršiti."), color = wm.dim) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { askExit = false; saveDraft() }) { Text(t("Spremi u arhivu"), color = wm.accentText, fontWeight = FontWeight.Bold) } },
-        dismissButton = {
-            Row {
-                androidx.compose.material3.TextButton(onClick = { askExit = false }) { Text(t("Nastavi pisati"), color = wm.fg) }
-                androidx.compose.material3.TextButton(onClick = { askExit = false; back() }) { Text(t("Izađi"), color = wm.error) }
+    // Mali prozor s tipkama.
+    if (askExit) androidx.compose.ui.window.Dialog(onDismissRequest = { askExit = false }) {
+        Column(Modifier.width(280.dp).clip(RoundedCornerShape(20.dp)).background(wm.card).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(t("Zatvoriti mail?"), color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(t("Skicu možeš dovršiti kasnije iz Arhive."), color = wm.dim, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(2.dp))
+            PillButton(t("Spremi u arhivu"), modifier = Modifier.fillMaxWidth()) { askExit = false; saveDraft() }
+            Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(wm.errorBg)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) { askExit = false; back() }, contentAlignment = Alignment.Center) {
+                Text(t("Izađi"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-        })
+            PillButton(t("Nastavi pisati"), primary = false, modifier = Modifier.fillMaxWidth()) { askExit = false }
+        }
+    }
     }
 }
 
