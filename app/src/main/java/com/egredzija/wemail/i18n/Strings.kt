@@ -459,4 +459,6 @@ internal val EN: Map<String, String> = mapOf(
     "Nastavi pisati" to "Keep writing",
     "Izađi" to "Discard",
     "Skica" to "Draft",
+    "Sakrij adrese" to "Hide addresses",
+    "Prikaži adrese" to "Show addresses",
 )

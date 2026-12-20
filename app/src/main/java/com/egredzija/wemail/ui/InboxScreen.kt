@@ -539,18 +539,31 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { drawer = false })
         }
-        // Ručka na rubu: dodir ili povlačenje prema sredini otvara izbornik.
+        // Izbornik klizi s ruba, a ručka putuje uz njegov rub. Dok je otvoren, narančasti obrub prelazi s ručke na cijeli izbornik.
         val leftSide = state.settings.drawerSide == "left"
-        if (accounts.isNotEmpty() && !selecting) AnimatedVisibility(!drawer, enter = fadeIn(), exit = fadeOut(),
-            modifier = Modifier.align(if (leftSide) Alignment.CenterStart else Alignment.CenterEnd)) {
-            DrawerHandle(leftSide, accounts.map { it.color }) { drawer = true }
-        }
-        AnimatedVisibility(drawer, enter = slideInHorizontally { if (leftSide) -it else it }, exit = slideOutHorizontally { if (leftSide) -it else it },
-            modifier = Modifier.align(if (leftSide) Alignment.CenterStart else Alignment.CenterEnd)) {
-            FolderDrawer(store, accounts, tab, folder,
-                onPick = { a, f -> folder = if (f == "inbox" && tab != null) null else a to f; drawer = false },
-                onSettings = { drawer = false; push(Screen.Settings) },
-                onClose = { drawer = false })
+        val prog by animateFloatAsState(if (drawer) 1f else 0f, androidx.compose.animation.core.tween(260), label = "drawer")
+        if (accounts.isNotEmpty() && (!selecting || prog > 0f)) BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wPx = constraints.maxWidth.toFloat()
+            val panelW = maxWidth * 0.7f
+            val panelPx = with(density) { panelW.toPx() }
+            val panelX = if (leftSide) -panelPx + prog * panelPx else wPx - prog * panelPx
+            if (prog > 0f) {
+                val pShape = if (leftSide) RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp) else RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)
+                Box(Modifier.offset { IntOffset(panelX.roundToInt(), 0) }.width(panelW).fillMaxHeight().clip(pShape)
+                    .border(2.dp, wm.accentFill.copy(alpha = prog), pShape)) {
+                    FolderDrawer(store, accounts, tab, folder,
+                        onPick = { a, f -> folder = if (f == "inbox" && tab != null) null else a to f; drawer = false },
+                        onSettings = { drawer = false; push(Screen.Settings) },
+                        onClose = { drawer = false })
+                }
+            }
+            val hW = with(density) { 50.dp.toPx() }
+            val overlap = with(density) { 4.dp.toPx() }
+            // Zatvoren: ručka je uz rub zaslona; otvoren: uz rub izbornika.
+            val hX = if (leftSide) panelX + panelPx - overlap else panelX - hW + overlap
+            Box(Modifier.align(Alignment.CenterStart).offset { IntOffset(hX.roundToInt(), 0) }) {
+                DrawerHandle(leftSide, accounts, open = drawer, borderAlpha = 1f - prog) { drawer = !drawer }
+            }
         }
 
         // Radnje za više označenih mailova
@@ -581,29 +594,36 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     }
 }
 
-/** Ručka izbornika: narančasti rub, siva unutra, krugovi u bojama računa i zupčanik postavki na dnu. */
+/** Ručka izbornika: narančasti rub, siva unutra, krugovi s početnim slovom i bojom računa, zupčanik postavki na dnu. */
 @Composable
-private fun DrawerHandle(left: Boolean, colors: List<Long>, onOpen: () -> Unit) {
+private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, borderAlpha: Float, onToggle: () -> Unit) {
     val wm = LocalWm.current
     val density = LocalDensity.current
-    var drag by remember { mutableFloatStateOf(0f) }
-    val shape = if (left) RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp) else RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)
-    Box(Modifier.width(40.dp)
-        .pointerInput(left) {
+    var drag by remember(open) { mutableFloatStateOf(0f) }
+    val shape = if (left) RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp) else RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+    // Zatvoren: povuci prema sredini; otvoren: povuci natrag prema rubu.
+    val inward = if (open) -1f else 1f
+    Box(Modifier.width(50.dp)
+        .pointerInput(left, open) {
             detectHorizontalDragGestures(onDragStart = { drag = 0f }, onDragEnd = { drag = 0f }) { ch, amount ->
-                ch.consume(); drag += if (left) amount else -amount
-                if (drag > with(density) { 24.dp.toPx() }) { drag = 0f; onOpen() }
+                ch.consume(); drag += (if (left) amount else -amount) * inward
+                if (drag > with(density) { 24.dp.toPx() }) { drag = 0f; onToggle() }
             }
         }
-        .clickable(onClickLabel = t("Mape i računi"), role = Role.Button, onClick = onOpen)
+        .clickable(onClickLabel = if (open) t("Zatvori") else t("Mape i računi"), role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = t("Mape i računi") },
         contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd) {
-        // Pomaknuta 3 dp preko ruba zaslona, pa se obrub uz rub ne vidi.
-        Column(Modifier.offset(x = if (left) (-3).dp else 3.dp).width(29.dp).clip(shape).background(if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f))
-            .border(2.dp, wm.accentFill, shape).padding(vertical = 9.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            colors.take(8).forEach { c -> Box(Modifier.size(11.dp).clip(CircleShape).background(fit(Color(c), Color.White, Color.Black))) }
-            Icon(Icons.Outlined.Settings, null, tint = wm.dim, modifier = Modifier.size(14.dp))
+        Column(Modifier.offset(x = if (left) (-4).dp else 4.dp).width(36.dp).clip(shape)
+            .background(if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f))
+            .border(2.dp, wm.accentFill.copy(alpha = borderAlpha), shape).padding(vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            accounts.take(8).forEach { a ->
+                val c = fit(Color(a.color), Color.White, Color.Black)
+                Box(Modifier.size(19.dp).clip(CircleShape).background(c), contentAlignment = Alignment.Center) {
+                    Text(a.name.take(1).uppercase(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 10.sp)
+                }
+            }
+            Icon(Icons.Outlined.Settings, null, tint = wm.dim, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -885,7 +905,7 @@ private fun FolderDrawer(
     val single = tab != null
     val list = accounts.filter { !single || it.id == tab }
     BoxWithConstraints(Modifier.fillMaxHeight()) {
-        Column(Modifier.width(maxWidth * 0.7f).fillMaxHeight().background(wm.bg)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight().background(wm.bg)) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (single) t("Mape · {0}", list.firstOrNull()?.name ?: "") else t("Računi i mape"), color = wm.fg, fontWeight = FontWeight.Bold,
                     fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

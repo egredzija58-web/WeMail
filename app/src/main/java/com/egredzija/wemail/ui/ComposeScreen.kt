@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.layout.isImeVisible
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -118,7 +119,12 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(wm.view).imePadding()) {
         HeaderBar(if (replyConv != null) t("Odgovor") else t("Novi mail"),
-            start = { IconBtn(Icons.Filled.Close, t("Odustani")) { askExit = true } },
+            start = {
+                IconBtn(Icons.Filled.Close, t("Odustani")) { askExit = true }
+                // Strelica gore: skloni Od/Za/Tema; strelica dolje: vrati ih.
+                IconBtn(if (headerShown) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    if (headerShown) t("Sakrij adrese") else t("Prikaži adrese")) { headerShown = !headerShown }
+            },
             end = {
                 Box(Modifier.padding(end = 4.dp).height(36.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (canSend) wm.accentFill else mix(wm.header, wm.fg, 0.12f))
