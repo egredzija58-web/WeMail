@@ -428,7 +428,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 10.dp).clip(listClip)) {
-                            AnimatedVisibility(!mainView || st.showInbox, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
+                            androidx.compose.animation.AnimatedVisibility(!mainView || st.showInbox, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize().nestedScroll(conn).offset { IntOffset(0, (pull * 0.6f).roundToInt()) },
