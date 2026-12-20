@@ -50,6 +50,19 @@ object ImapMail {
         put("mail.smtp.connectiontimeout", "20000"); put("mail.smtp.timeout", "30000")
         if (acc.smtpPort == 465) { put("mail.smtp.ssl.enable", "true"); put("mail.smtp.ssl.checkserveridentity", "true") }
         else { put("mail.smtp.starttls.enable", "true"); put("mail.smtp.starttls.required", "true") }
+        // Microsoft račun: prijava tokenom (XOAUTH2) umjesto lozinke.
+        if (acc.auth == "ms") {
+            put("mail.imap.auth.mechanisms", "XOAUTH2"); put("mail.imaps.auth.mechanisms", "XOAUTH2"); put("mail.smtp.auth.mechanisms", "XOAUTH2")
+            put("mail.imap.auth.login.disable", "true"); put("mail.imaps.auth.login.disable", "true"); put("mail.imap.auth.plain.disable", "true"); put("mail.imaps.auth.plain.disable", "true")
+        }
+    }
+
+    /** Lozinka ili, za Microsoft račun, svjež pristupni token. */
+    private fun pass(store: Store?, acc: Account): String {
+        if (acc.auth != "ms") return Crypto.decrypt(acc.secret)
+        return MsOAuth.accessToken(acc.email, Crypto.decrypt(acc.secret)) { nr ->
+            store?.updateAccount(acc.id) { it.copy(secret = Crypto.encrypt(nr)) }
+        } ?: run { store?.updateAccount(acc.id) { it.copy(needsAuth = true) }; throw NeedsAuth(acc.email) }
     }
 
     private fun session(acc: Account) = Session.getInstance(props(acc))
@@ -58,7 +71,7 @@ object ImapMail {
     private fun <T> withStore(store: Store?, acc: Account, block: (IMAPStore) -> T): T {
         val s = session(acc).getStore(proto(acc)) as IMAPStore
         try {
-            s.connect(acc.imapHost, acc.imapPort, user(acc), Crypto.decrypt(acc.secret))
+            s.connect(acc.imapHost, acc.imapPort, user(acc), pass(store, acc))
         } catch (e: AuthenticationFailedException) {
             store?.updateAccount(acc.id) { it.copy(needsAuth = true) }
             throw NeedsAuth(acc.email)
@@ -70,7 +83,7 @@ object ImapMail {
     /** Provjera prijave pri dodavanju računa (IMAP i SMTP). Baca iznimku s porukom ako ne radi. */
     fun test(acc: Account) {
         withStore(null, acc) { it.getFolder("INBOX").exists() }
-        session(acc).getTransport("smtp").use { tr -> tr.connect(acc.smtpHost, acc.smtpPort, user(acc), Crypto.decrypt(acc.secret)) }
+        session(acc).getTransport("smtp").use { tr -> tr.connect(acc.smtpHost, acc.smtpPort, user(acc), pass(null, acc)) }
     }
 
     /** Uloge mapa: inbox, sent, spam, trash, archive → stvarni nazivi na poslužitelju. */
@@ -347,7 +360,7 @@ object ImapMail {
         m.saveChanges()
         try {
             sess.getTransport("smtp").use { tr ->
-                tr.connect(acc.smtpHost, acc.smtpPort, user(acc), Crypto.decrypt(acc.secret))
+                tr.connect(acc.smtpHost, acc.smtpPort, user(acc), pass(store, acc))
                 tr.sendMessage(m, m.allRecipients)
             }
         } catch (e: AuthenticationFailedException) {

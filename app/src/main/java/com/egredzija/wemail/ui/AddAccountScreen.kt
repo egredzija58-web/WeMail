@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.egredzija.wemail.data.ACCOUNT_COLORS
+import com.egredzija.wemail.data.Account
 import com.egredzija.wemail.data.Provider
 import com.egredzija.wemail.data.Store
 import com.egredzija.wemail.mail.GoogleSignInState
@@ -112,6 +113,26 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
         }
     }
 
+    /** Outlook / Hotmail / Microsoft 365: prijava u pregledniku, pa IMAP i SMTP s tokenom. */
+    fun startMicrosoft(hint: String? = null) {
+        sign.error = null; sign.busy = true
+        scope.launch {
+            try {
+                val ms = com.egredzija.wemail.mail.MsOAuth
+                val (email, refresh, _) = ms.signIn(ctx, hint)
+                val enc = withContext(Dispatchers.IO) { Crypto.encrypt(refresh) }
+                fun Account.ms() = copy(auth = "ms", secret = enc, needsAuth = false, imapHost = ms.IMAP_HOST, imapPort = 993,
+                    smtpHost = ms.SMTP_HOST, smtpPort = 587, user = "")
+                withContext(Dispatchers.IO) { com.egredzija.wemail.mail.ImapMail.test(Account("probe", "", email, Provider.OUTLOOK, 0).ms()) }
+                val existing = store.value.accounts.find { it.email.equals(email, true) }
+                val acc = existing?.also { store.updateAccount(it.id) { a -> a.ms() } }
+                    ?: store.addAccount(baseName(email), email, Provider.OUTLOOK, nextColor()) { it.ms() } ?: throw Exception(t("Račun se ne može dodati."))
+                sign.busy = false
+                firstSync(acc.id)
+            } catch (e: Exception) { sign.error = e.message ?: t("Prijava nije uspjela."); sign.busy = false }
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(wm.bg).imePadding()) {
         HeaderBar(if (accId == null) (form?.label ?: t("Dodaj račun")) else t("Račun je dodan"), null,
             start = { if (!sign.busy) IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag")) { if (form != null && accId == null) form = null else back() } })
@@ -158,7 +179,18 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
                     Text(t("„Google račun s telefona” koristi račun koji je već dodan na telefon. „Prijava u pregledniku” otvara Googleovu stranicu za prijavu, pa račun ne mora biti na telefonu. Lozinku za Gmail nikad ne upisuješ u WeMail. Dok Google ne potvrdi aplikaciju, prikaže upozorenje „Google nije potvrdio ovu aplikaciju” → Napredno → Idi na WeMail."),
                         color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
-                accId == null -> ImapForm(store, form!!, sign, onAdded = { id -> scope.launch { firstSync(id) } })
+                accId == null -> {
+                    if (form == Provider.OUTLOOK && com.egredzija.wemail.mail.MsOAuth.configured) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(wm.card).border(1.dp, wm.accentText, RoundedCornerShape(14.dp)).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(t("Outlook.com, Hotmail, Live i Microsoft 365"), color = wm.fg, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text(t("Otvara se Microsoftova stranica za prijavu. Lozinku upisuješ samo Microsoftu, ne u WeMail."), color = wm.dim, fontSize = 12.sp)
+                            PillButton(t("Prijava Microsoft računom"), modifier = Modifier.fillMaxWidth()) { startMicrosoft() }
+                        }
+                        Text(t("Poslovni Exchange s lozinkom:"), color = wm.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    ImapForm(store, form!!, sign, onAdded = { id -> scope.launch { firstSync(id) } }, onMicrosoft = { startMicrosoft(it) })
+                }
                 else -> {
                     val acc = state.accounts.find { it.id == accId }
                     if (acc != null) {
@@ -191,7 +223,7 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
 
 /** Obrazac za IMAP račun (Yahoo, Outlook ili vlastiti poslužitelj). */
 @Composable
-private fun ImapForm(store: Store, p: Provider, sign: GoogleSignInState, onAdded: (String) -> Unit) {
+private fun ImapForm(store: Store, p: Provider, sign: GoogleSignInState, onAdded: (String) -> Unit, onMicrosoft: (String) -> Unit = {}) {
     val wm = LocalWm.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
@@ -223,7 +255,8 @@ private fun ImapForm(store: Store, p: Provider, sign: GoogleSignInState, onAdded
 
     Text(when (p) {
         Provider.YAHOO -> t("Yahoo traži lozinku za aplikacije: Yahoo račun → Sigurnost računa → Generiraj lozinku za aplikaciju. Običnu lozinku Yahoo ne prihvaća.")
-        Provider.OUTLOOK -> t("Microsoft je za Outlook.com i Hotmail isključio prijavu lozinkom preko IMAP-a. Takvi računi trebaju Microsoft prijavu (kao Google prijava za Gmail), koja se tek dodaje. Poslovni Exchange poslužitelji s uključenim IMAP-om mogu raditi i ovako.")
+        Provider.OUTLOOK -> if (com.egredzija.wemail.mail.MsOAuth.configured) t("Samo za poslužitelje koji još dopuštaju IMAP s lozinkom.")
+            else t("Microsoft je za Outlook.com i Hotmail isključio prijavu lozinkom preko IMAP-a. Takvi računi trebaju Microsoft prijavu (kao Google prijava za Gmail), koja se tek dodaje. Poslovni Exchange poslužitelji s uključenim IMAP-om mogu raditi i ovako.")
         else -> t("Upiši adresu i lozinku, a WeMail sam pronađe postavke poslužitelja. Ako ih ne pronađe, upiši ih ručno.")
     }, color = wm.dim, fontSize = 12.sp)
     Field(t("Adresa e-pošte"), email, KeyboardType.Email) { email = it.trim() }
@@ -240,6 +273,8 @@ private fun ImapForm(store: Store, p: Provider, sign: GoogleSignInState, onAdded
             else -> t("Postavke nisu pronađene, upiši ih ručno.") to wm.dim
         }
         if (msg != null) Text(msg, color = col, fontSize = 13.sp)
+        if (a?.kind == com.egredzija.wemail.mail.AutoConfig.Kind.MICROSOFT && com.egredzija.wemail.mail.MsOAuth.configured)
+            PillButton(t("Prijava Microsoft računom"), modifier = Modifier.fillMaxWidth()) { onMicrosoft(email) }
         Text(if (manual) t("Sakrij postavke poslužitelja") else t("Postavke poslužitelja"), color = wm.accentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { manual = !manual }.padding(vertical = 6.dp))
     }
@@ -310,6 +345,16 @@ fun ReauthButton(store: Store, accountId: String, label: String = t("Prijavi se 
                 sign.busy = false
             } }
             "password" -> askPass = true
+            "ms" -> { sign.busy = true; sign.error = null; scope.launch {
+                try {
+                    val (email, refresh, _) = com.egredzija.wemail.mail.MsOAuth.signIn(ctx, acc.email)
+                    if (!email.equals(acc.email, true)) throw Exception(t("Microsoft je vratio drugi račun ({0}).", email))
+                    val enc = withContext(Dispatchers.IO) { Crypto.encrypt(refresh) }
+                    store.updateAccount(accountId) { it.copy(secret = enc, needsAuth = false) }
+                    runCatching { MailSync.syncAccount(ctx.applicationContext, store, accountId) }
+                } catch (e: Exception) { sign.error = e.message }
+                sign.busy = false
+            } }
             else -> startPhone(acc.email)
         }
     }

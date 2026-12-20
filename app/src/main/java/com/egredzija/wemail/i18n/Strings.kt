@@ -424,4 +424,13 @@ internal val EN: Map<String, String> = mapOf(
     "Sudionici" to "Participants",
     "Na pročitane" to "To read mail",
     "Na vrh" to "To top",
+    "Prijava Microsoft računom" to "Sign in with Microsoft",
+    "Outlook.com, Hotmail, Live i Microsoft 365" to "Outlook.com, Hotmail, Live and Microsoft 365",
+    "Otvara se Microsoftova stranica za prijavu. Lozinku upisuješ samo Microsoftu, ne u WeMail." to "Microsoft's sign-in page opens. You enter your password only with Microsoft, never in WeMail.",
+    "Poslovni Exchange s lozinkom:" to "Business Exchange with a password:",
+    "Samo za poslužitelje koji još dopuštaju IMAP s lozinkom." to "Only for servers that still allow IMAP with a password.",
+    "Microsoft je vratio drugi račun ({0})." to "Microsoft returned a different account ({0}).",
+    "Microsoft prijava još nije podešena u ovoj verziji." to "Microsoft sign-in isn't set up in this version yet.",
+    "Microsoft nije vratio dozvolu." to "Microsoft didn't return a permission.",
+    "Microsoft nije vratio adresu računa." to "Microsoft didn't return the account address.",
 )

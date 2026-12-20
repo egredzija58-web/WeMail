@@ -9,7 +9,7 @@ import com.egredzija.wemail.i18n.t
 enum class Provider(private val hrLabel: String, private val hrNote: String, val ready: Boolean,
                     val imapHost: String = "", val smtpHost: String = "", val smtpPort: Int = 465) {
     GMAIL("Gmail", "Google prijava (s telefona ili u pregledniku)", true),
-    OUTLOOK("Outlook / Hotmail", "IMAP · lozinka za aplikacije", true, "outlook.office365.com", "smtp-mail.outlook.com", 587),
+    OUTLOOK("Outlook / Hotmail", "Prijava Microsoft računom", true, "outlook.office365.com", "smtp-mail.outlook.com", 587),
     YAHOO("Yahoo", "IMAP · lozinka za aplikacije", true, "imap.mail.yahoo.com", "smtp.mail.yahoo.com", 465),
     IMAP("Drugi (IMAP)", "Bilo koja adresa · postavke se pronađu same", true);
 
