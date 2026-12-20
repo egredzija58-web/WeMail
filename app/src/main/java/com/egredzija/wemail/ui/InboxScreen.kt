@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -208,8 +209,13 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
 
     // Što se prikazuje
     val inTab = state.conversations.filter { tab == null || it.accountId == tab }
+    // Obavijesti i newsletteri: u glavnoj listi skupljeni u jedan red, a otvaraju se kao zasebna mapa.
+    val grouping = state.settings.groupBulk
+    val bulkList = if (grouping) inTab.filter { it.folder == "inbox" && com.egredzija.wemail.data.Rules.isBulk(it) } else emptyList()
+    val bulkIds = bulkList.map { it.id }.toSet()
     val shown = when (val f = folder?.second) {
-        null, "inbox" -> inTab.filter { it.folder == "inbox" && (folder == null || it.accountId == folder!!.first) }
+        "bulk" -> bulkList
+        null, "inbox" -> inTab.filter { it.folder == "inbox" && (folder == null || it.accountId == folder!!.first) && (folder != null || it.id !in bulkIds || it.pinned) }
         "sent" -> inTab.filter { c -> c.messages.any { it.mine && it.status == "sent" } && (it_acc(c, folder)) }
         "outbox" -> inTab.filter { c -> c.messages.any { it.status == "failed" } && it_acc(c, folder) }
         else -> inTab.filter { it.folder == f && it_acc(it, folder) }
@@ -223,7 +229,8 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     var title = tabAcc?.name ?: t("Svi mailovi")
     var subtitle = if (tabAcc == null) t("{0} · {1} nepročitano", if (accounts.size == 1) t("{0} račun", accounts.size) else t("{0} računa", accounts.size), unreadOf(null))
         else t("{0} · {1} nepročitano", tabAcc.email, unreadOf(tabAcc.id))
-    folder?.let { (a, f) -> if (f != "inbox") { title = t("Folder: {0}", FOLDERS.find { it.first == f }?.second ?: f); subtitle = accById[a]?.email ?: "" } }
+    if (folder?.second == "bulk") { title = t("Obavijesti i newsletteri"); subtitle = t("{0} razgovora · {1} nepročitano", bulkList.size, bulkList.count { it.unread }) }
+    else folder?.let { (a, f) -> if (f != "inbox") { title = t("Folder: {0}", FOLDERS.find { it.first == f }?.second ?: f); subtitle = accById[a]?.email ?: "" } }
     var subColor: Color? = null
     if (selecting) { title = t("Označeno: {0}", selected.size); subtitle = t("Dodirni mailove za označavanje") }
 
@@ -380,6 +387,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 }
                                 Spacer(Modifier.height(4.dp))
                             }
+                            Divider()
+                        }
+                        if (folder == null && bulkList.isNotEmpty()) {
+                            BulkGroupRow(bulkList) { folder = "" to "bulk" }
                             Divider()
                         }
                         // Donji rub vidljivog dijela liste: zaobljeni kutovi uvučenog bloka pročitanih (5 dp od ruba).
@@ -598,7 +609,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 is MenuResult.Deleted -> deleteUndo(store, mc.id)
                                 is MenuResult.Moved -> Undo(t("Premješteno: {0}", FOLDERS.find { it.first == r.folder }?.second ?: r.folder)) { store.moveConv(mc.id, r.from) }
                                 is MenuResult.Blocked -> Undo(t("Blokiran: {0}", r.person.name)) { store.unblock(r.person.email) }
-                                MenuResult.Unread -> null
+                                MenuResult.Unread, MenuResult.Handled -> null
                             }
                         }
                     })
@@ -670,7 +681,30 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
     }
 }
 
-private fun it_acc(c: Conversation, folder: Pair<String, String>?) = folder == null || c.accountId == folder.first
+private fun it_acc(c: Conversation, folder: Pair<String, String>?) = folder == null || folder.first.isEmpty() || c.accountId == folder.first
+
+/** Jedan red za sve obavijesti i newslettere: tko šalje i koliko ih je nepročitano. */
+@Composable
+private fun BulkGroupRow(list: List<Conversation>, onOpen: () -> Unit) {
+    val wm = LocalWm.current
+    val unread = list.count { it.unread }
+    val names = list.sortedByDescending { it.last.time }.mapNotNull { c -> c.messages.lastOrNull { !it.mine }?.from?.name }.distinct().take(4)
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = t("Otvori obavijesti"), onClick = onOpen).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(mix(wm.view, wm.accentFill, 0.25f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Campaign, null, tint = wm.accentText, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t("Obavijesti i newsletteri") + " (${list.size})", color = wm.fg, fontSize = 15.sp, fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.SemiBold)
+            Text(names.joinToString(", "), color = wm.dim, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        if (unread > 0) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(wm.accentFill).padding(horizontal = 8.dp, vertical = 2.dp)) {
+            Text("$unread", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim)
+    }
+}
 
 fun gapDp(g: String) = when (g) { "small" -> 4.dp; "medium" -> 8.dp; "large" -> 14.dp; else -> 0.dp }
 

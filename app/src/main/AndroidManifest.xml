@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Ažuriranje iz aplikacije (novi APK s GitHuba). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
@@ -37,6 +40,17 @@
             </intent-filter>
         </activity>
         <receiver android:name=".ui.SendRetryReceiver" android:exported="false" />
+        <!-- Instant obavijesti: stalna IMAP IDLE veza za sve račune. -->
+        <service android:name=".sync.PushService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent IMAP IDLE connection for instant new-mail notifications" />
+        </service>
+        <receiver android:name=".sync.BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Preuzeti privici se otvaraju u drugim aplikacijama preko ovog providera. -->
         <provider
             android:name="androidx.core.content.FileProvider"

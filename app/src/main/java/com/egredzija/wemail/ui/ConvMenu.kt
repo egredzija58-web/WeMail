@@ -1,5 +1,7 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.outlined.Rule
+import androidx.compose.material.icons.outlined.Unsubscribe
 import androidx.compose.material.icons.outlined.Deselect
 import com.egredzija.wemail.i18n.t
 import androidx.compose.foundation.background
@@ -69,6 +71,8 @@ sealed class MenuResult {
     data class Blocked(val person: Person) : MenuResult()
     data object Unread : MenuResult()
     data object Deleted : MenuResult()
+    /** Odjava i pravila se otvaraju u zajedničkom prozoru (ActionUi). */
+    data object Handled : MenuResult()
 }
 
 /**
@@ -194,6 +198,13 @@ fun ConvMenu(
                             one != null -> t("Blokiraj: {0}", one.name)
                             else -> t("Blokiraj pošiljatelja")
                         }, wm.fg, more = true) { page = "block" }
+                }
+                if (com.egredzija.wemail.data.Rules.isBulk(c))
+                    MenuItem(Icons.Outlined.Unsubscribe, t("Odjavi se s newslettera"), wm.fg) { ActionUi.unsub = c; onResult(MenuResult.Handled) }
+                senders.firstOrNull()?.let { p ->
+                    MenuItem(Icons.Outlined.Rule, t("Pravilo za: {0}", p.name.ifBlank { p.email }), wm.fg) {
+                        ActionUi.rule = com.egredzija.wemail.data.Rule(java.util.UUID.randomUUID().toString(), "from", p.email, "archive"); onResult(MenuResult.Handled)
+                    }
                 }
                 MenuItem(Icons.Outlined.Delete, t("Obriši razgovor"), wm.error) {
                     onResult(MenuResult.Deleted)

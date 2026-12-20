@@ -15,6 +15,7 @@ class WeMailApp : Application() {
         store.remote = com.egredzija.wemail.mail.MailSync.remote(this, store)
         Notifier.createChannels(this)
         SyncWorker.schedule(this, store.value.settings)
+        com.egredzija.wemail.sync.PushService.refresh(this)
     }
 
     companion object {

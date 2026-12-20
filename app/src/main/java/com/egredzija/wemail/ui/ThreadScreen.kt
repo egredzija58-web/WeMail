@@ -250,6 +250,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                     close {
                     when (r) {
                         is MenuResult.Deleted -> store.deleteConv(conv.id) // zaslon se sam zatvori kad razgovora nema
+                        MenuResult.Handled -> {}
                         is MenuResult.Moved, is MenuResult.Blocked, MenuResult.Unread -> {
                             val msg = when (r) {
                                 is MenuResult.Moved -> t("Premješteno: {0}", FOLDERS.find { it.first == r.folder }?.second ?: r.folder)

@@ -247,7 +247,7 @@ class Store(context: Context) {
         .put("provider", a.provider.name).put("color", a.color).put("notif", a.notif.name)
         .put("pinned", JSONArray(a.pinnedFolders.toList())).put("fOpen", a.foldersOpen).put("reauth", a.needsAuth)
         .put("auth", a.auth).put("iHost", a.imapHost).put("iPort", a.imapPort).put("sHost", a.smtpHost).put("sPort", a.smtpPort)
-        .put("user", a.user).put("secret", a.secret)
+        .put("user", a.user).put("secret", a.secret).put("sig", a.signature).put("sigImp", a.sigImported)
 
     private fun decAcc(o: JSONObject) = Account(
         o.getString("id"), o.getString("name"), o.getString("email"),
@@ -257,7 +257,7 @@ class Store(context: Context) {
         o.optBoolean("fOpen", true),
         o.optBoolean("reauth"),
         o.optString("auth", "gis"), o.optString("iHost"), o.optInt("iPort", 993), o.optString("sHost"), o.optInt("sPort", 465),
-        o.optString("user"), o.optString("secret")
+        o.optString("user"), o.optString("secret"), o.optString("sig"), o.optBoolean("sigImp")
     )
 
     private fun encPerson(p: Person) = JSONObject().put("n", p.name).put("e", p.email).put("c", p.color)
@@ -279,22 +279,62 @@ class Store(context: Context) {
         o.optJSONArray("to").strs(), o.getLong("t"), o.getString("b"), o.optString("sig"), o.optString("q"), o.optString("qf"),
         o.optJSONArray("att").objs().map(::decAtt), o.optString("st", "sent").let { if (it == "sending") "failed" else it }, o.optString("rfc"), o.optString("html"))
 
+    /**
+     * Sigurnosna kopija: postavke, pravila, računi (bez lozinki i tokena), potpisi, skice
+     * i oznake razgovora (prikvačeno, utišano, sjenčanje). Mailovi se ne spremaju, oni su na poslužitelju.
+     */
+    fun exportBackup(): String {
+        val s = value
+        return JSONObject().put("app", "WeMail").put("v", 1).put("time", System.currentTimeMillis())
+            .put("settings", encSettings(s.settings))
+            .put("accounts", JSONArray().apply { s.accounts.forEach { put(encAcc(it.copy(secret = "")).put("reauth", true)) } })
+            .put("drafts", JSONArray().apply { s.conversations.filter { it.draft }.forEach { put(encConv(it)) } })
+            .put("marks", JSONArray().apply {
+                s.conversations.filter { it.pinned || it.muted || it.shade != null }.forEach { c ->
+                    put(JSONObject().put("id", c.id).put("pinned", c.pinned).put("muted", c.muted).put("shade", c.shade ?: JSONObject.NULL))
+                }
+            }).toString(1)
+    }
+
+    /** Vraća broj vraćenih računa. Postojeći računi (ista adresa) zadrže svoju prijavu. */
+    fun importBackup(json: String): Int {
+        val o = JSONObject(json)
+        require(o.optString("app") == "WeMail") { "Nije WeMail kopija" }
+        val settings = decSettings(o.getJSONObject("settings"))
+        val accs = o.optJSONArray("accounts").objs().map { decAcc(it) }
+        val drafts = o.optJSONArray("drafts").objs().map { decConv(it) }
+        val marks = o.optJSONArray("marks").objs().associateBy { it.getString("id") }
+        var added = 0
+        update { st ->
+            val merged = st.accounts.map { a -> accs.find { it.email.equals(a.email, true) }?.let { b ->
+                a.copy(name = b.name, color = b.color, notif = b.notif, pinnedFolders = b.pinnedFolders, signature = b.signature.ifBlank { a.signature })
+            } ?: a } + accs.filter { b -> st.accounts.none { it.email.equals(b.email, true) } }.also { added = it.size }
+            val convs = st.conversations.map { c -> marks[c.id]?.let { m ->
+                c.copy(pinned = m.optBoolean("pinned"), muted = m.optBoolean("muted"), shade = if (m.isNull("shade")) null else m.getLong("shade"))
+            } ?: c } + drafts.filter { d -> st.conversations.none { it.id == d.id } }
+            st.copy(settings = settings, accounts = merged, conversations = convs)
+        }
+        return added
+    }
+
     private fun encConv(c: Conversation) = JSONObject().put("id", c.id).put("acc", c.accountId).put("subj", c.subject)
         .put("folder", c.folder).put("unread", c.unread).put("pinned", c.pinned).put("muted", c.muted)
         .put("shade", c.shade ?: JSONObject.NULL).put("group", c.group).put("remote", c.remote).put("hist", c.hist)
-        .put("draft", c.draft).put("draftFor", c.draftFor)
+        .put("draft", c.draft).put("draftFor", c.draftFor).put("bulk", c.bulk)
         .put("msgs", JSONArray().apply { c.messages.forEach { put(encMsg(it)) } })
 
     private fun decConv(o: JSONObject) = Conversation(o.getString("id"), o.getString("acc"), o.getString("subj"),
         o.optString("folder", "inbox"), o.getJSONArray("msgs").objs().map(::decMsg), o.optBoolean("unread"),
         o.optBoolean("pinned"), o.optBoolean("muted"), if (o.isNull("shade")) null else o.optLong("shade"), o.optBoolean("group"),
-        o.optString("remote"), o.optString("hist"), o.optBoolean("draft"), o.optString("draftFor"))
+        o.optString("remote"), o.optString("hist"), o.optBoolean("draft"), o.optString("draftFor"), o.optBoolean("bulk"))
 
     private fun encSettings(s: Settings) = JSONObject().put("family", s.family.name).put("mode", s.mode.name).put("accent", s.accent)
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape).put("lText", s.list.textSize)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
         .put("threadView", s.threadView).put("lang", s.lang).put("autoUpdate", s.autoUpdate).put("sort", s.sort).put("mailWeb", s.mailWeb).put("batteryAsked", s.batteryAsked).put("newestFirst", s.newestFirst).put("drawerSide", s.drawerSide)
+        .put("instant", s.instant).put("groupBulk", s.groupBulk)
+        .put("rules", JSONArray().apply { s.rules.forEach { r -> put(JSONObject().put("id", r.id).put("f", r.field).put("t", r.text).put("a", r.action).put("on", r.on).apply { r.shade?.let { put("sh", it) } }) } })
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
@@ -313,6 +353,10 @@ class Store(context: Context) {
         batteryAsked = o.optBoolean("batteryAsked", false),
         newestFirst = o.optBoolean("newestFirst", true),
         drawerSide = o.optString("drawerSide", "right"),
+        instant = o.optBoolean("instant", true),
+        groupBulk = o.optBoolean("groupBulk", true),
+        rules = o.optJSONArray("rules").objs().map { Rule(it.getString("id"), it.optString("f", "from"), it.optString("t"), it.optString("a", "archive"),
+            if (it.has("sh")) it.getLong("sh") else null, it.optBoolean("on", true)) },
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

@@ -61,6 +61,22 @@ class GmailApi(private val token: String) {
 
     fun profileEmail(): String = JSONObject(call("GET", "/profile")).getString("emailAddress")
 
+    /** Potpis iz Gmail postavki (HTML) za adresu, ili prazno. */
+    fun signature(email: String): String {
+        val arr = JSONObject(call("GET", "/settings/sendAs")).optJSONArray("sendAs") ?: return ""
+        val all = (0 until arr.length()).map { arr.getJSONObject(it) }
+        val o = all.find { it.optString("sendAsEmail").equals(email, true) } ?: all.find { it.optBoolean("isPrimary") }
+        return o?.optString("signature").orEmpty()
+    }
+
+    /** Odabrana zaglavlja jedne poruke. */
+    fun headers(msgId: String, names: List<String>): Map<String, String> {
+        val q = names.joinToString("&") { "metadataHeaders=" + java.net.URLEncoder.encode(it, "UTF-8") }
+        val o = JSONObject(call("GET", "/messages/$msgId?format=metadata&$q"))
+        val arr = o.optJSONObject("payload")?.optJSONArray("headers") ?: return emptyMap()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.associate { it.optString("name").lowercase() to it.optString("value") }
+    }
+
     /** (threadId, historyId) najnovijih razgovora s oznakom. */
     fun threads(label: String, max: Int): List<Pair<String, String>> {
         val o = JSONObject(call("GET", "/threads?labelIds=$label&maxResults=$max"))
@@ -220,6 +236,7 @@ object GmailParse {
         val labels = mutableSetOf<String>()
         val out = mutableListOf<Message>()
         var subject = ""
+        var bulk = false
         for (i in 0 until msgs.length()) {
             val m = msgs.getJSONObject(i)
             val ml = m.optJSONArray("labelIds")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
@@ -231,6 +248,7 @@ object GmailParse {
             val from = personOf(h["from"].orEmpty())
             val mine = from.email.equals(acc.email, true) || "SENT" in ml
             val to = (h["to"].orEmpty() + "," + h["cc"].orEmpty()).split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { personOf(it).email }
+            if (!mine && (h.containsKey("list-unsubscribe") || h.containsKey("list-id") || h["precedence"]?.trim()?.lowercase() in setOf("bulk", "list", "junk"))) bulk = true
             val (text, quote, qFrom) = splitQuote(bodyOf(payload))
             out += Message(
                 id = m.getString("id"), from = if (mine) from.copy(name = "Ja") else from, mine = mine, to = to,
@@ -252,7 +270,8 @@ object GmailParse {
         return Conversation(
             id = "${acc.id}:$tid", accountId = acc.id, subject = subject.ifBlank { t("(bez teme)") }, folder = folder,
             messages = out.sortedBy { it.time }, unread = "UNREAD" in labels, group = others.size > 1,
-            remote = tid, hist = th.optString("historyId")
+            remote = tid, hist = th.optString("historyId"),
+            bulk = bulk || labels.any { it in setOf("CATEGORY_PROMOTIONS", "CATEGORY_UPDATES", "CATEGORY_SOCIAL", "CATEGORY_FORUMS") }
         )
     }
 }
@@ -260,6 +279,26 @@ object GmailParse {
 /** Sinkronizacija i slanje za Gmail račune. */
 object MailSync {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Preuzmi potpis iz Gmail postavki ako račun još nema svoj potpis. */
+    suspend fun importSignature(ctx: Context, store: Store, accountId: String, force: Boolean = false): String? = withContext(Dispatchers.IO) {
+        val acc = store.value.accounts.find { it.id == accountId } ?: return@withContext null
+        if (acc.isImap || (!force && (acc.sigImported || acc.signature.isNotBlank()))) return@withContext null
+        val sig = GmailApi(token(ctx, store, acc)).signature(acc.email)
+        store.updateAccount(acc.id) { it.copy(sigImported = true, signature = if (sig.isNotBlank() && (force || it.signature.isBlank())) sig else it.signature) }
+        sig
+    }
+
+    /** List-Unsubscribe zaglavlja zadnjeg dolaznog maila u razgovoru (dohvaćaju se s poslužitelja). */
+    suspend fun unsubscribeInfo(ctx: Context, store: Store, c: Conversation): Map<String, String> = withContext(Dispatchers.IO) {
+        val acc = store.value.accounts.find { it.id == c.accountId } ?: return@withContext emptyMap()
+        val m = c.messages.lastOrNull { !it.mine } ?: return@withContext emptyMap()
+        val names = listOf("List-Unsubscribe", "List-Unsubscribe-Post")
+        if (acc.isImap) ImapMail.headers(store, acc, m.id, names) else GmailApi(token(ctx, store, acc)).headers(m.id, names)
+    }
+
+    /** Pristupni token Gmail računa (i za IMAP IDLE preko XOAUTH2). */
+    fun gmailToken(ctx: Context, store: Store, acc: Account): String = token(ctx, store, acc)
 
     private fun token(ctx: Context, store: Store, acc: Account): String {
         val tok = runCatching {
@@ -287,13 +326,16 @@ object MailSync {
         val oldByRemote = old.filter { it.remote.isNotEmpty() }.associateBy { it.remote }
         val known = old.flatMap { c -> c.messages.map { it.id } }.toSet()
         val firstSync = old.none { it.remote.isNotEmpty() }
+        // Jednom nakon nadogradnje: ponovno pročitaj sve razgovore (oznaka obavijesti/newslettera).
+        val prefs = ctx.getSharedPreferences("wemail_sync", Context.MODE_PRIVATE)
+        val rescan = !prefs.getBoolean("bulk1_" + acc.id, false)
         // Do 8 razgovora istovremeno; nepromijenjeni (isti historyId) se ne preuzimaju ponovno.
         val gate = kotlinx.coroutines.sync.Semaphore(8)
         val fresh = kotlinx.coroutines.coroutineScope {
             ids.map { (id, hist) ->
                 async {
                     val o = oldByRemote[id]
-                    if (o != null && o.hist == hist && hist.isNotEmpty()) o
+                    if (o != null && o.hist == hist && hist.isNotEmpty() && !rescan) o
                     else gate.withPermit { runCatching { GmailParse.conversation(acc, api.thread(id)) }.getOrNull() }
                 }
             }.awaitAll().filterNotNull()
@@ -307,8 +349,12 @@ object MailSync {
             } else c
         }
         store.applySync(acc.id, cleaned)
+        if (rescan) prefs.edit().putBoolean("bulk1_" + acc.id, true).apply()
+        // Pravila samo za razgovore s novim dolaznim mailovima.
+        val incoming = cleaned.filter { c -> c.messages.any { !it.mine && it.id !in known } }
+        val silent = com.egredzija.wemail.data.Rules.apply(store, incoming.map { it.id })
         if (firstSync) emptyList()
-        else cleaned.filter { it.folder == "inbox" && it.unread }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
+        else incoming.filter { it.folder == "inbox" && it.unread && it.id !in silent }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
     }
 
     /** Privitak za slanje: naziv, MIME vrsta i sadržaj. */

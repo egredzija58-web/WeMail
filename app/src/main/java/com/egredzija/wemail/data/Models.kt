@@ -48,10 +48,20 @@ data class Account(
     val smtpHost: String = "", val smtpPort: Int = 465,
     val user: String = "",
     /** Šifrirano Android Keystoreom: lozinka (IMAP) ili refresh token (Gmail u pregledniku). */
-    val secret: String = ""
+    val secret: String = "",
+    /** Potpis (HTML) koji WeMail dodaje u nove mailove i odgovore s ovog računa. */
+    val signature: String = "",
+    /** Je li potpis već jednom pokušan preuzeti iz Gmaila. */
+    val sigImported: Boolean = false
 ) {
     val isImap: Boolean get() = provider != Provider.GMAIL
 }
+
+/**
+ * Pravilo za dolazne mailove: ako pošiljatelj ili tema sadrže [text], napravi [action].
+ * action: archive | spam | read | bulk | pin | mute | shade | trash
+ */
+data class Rule(val id: String, val field: String, val text: String, val action: String, val shade: Long? = null, val on: Boolean = true)
 
 
 enum class AttKind(val ext: String) { IMAGE("JPG"), PNG("PNG"), VIDEO("MP4"), PDF("PDF"), DOC("DOCX"), SHEET("XLSX"), ZIP("ZIP"), FILE("DAT") }
@@ -112,7 +122,9 @@ data class Conversation(
     val hist: String = "",
     /** Spremljena skica (samo na telefonu); draftFor = razgovor na koji je odgovor, ili prazno za novi mail. */
     val draft: Boolean = false,
-    val draftFor: String = ""
+    val draftFor: String = "",
+    /** Obavijest ili newsletter (List-Unsubscribe, Gmail kategorije …): grupira se zasebno. */
+    val bulk: Boolean = false
 ) {
     val last: Message get() = messages.last()
     val participants: List<Person> get() = messages.map { it.from }.distinctBy { it.email }
@@ -171,7 +183,12 @@ data class Settings(
     /** Razgovor: najnoviji mail na vrhu (true) ili na dnu. */
     val newestFirst: Boolean = true,
     /** Ručka bočnog izbornika s mapama: "right" ili "left" rub. */
-    val drawerSide: String = "right"
+    val drawerSide: String = "right",
+    /** Instant obavijesti: stalna veza (IMAP IDLE) za sve račune. */
+    val instant: Boolean = true,
+    /** Obavijesti i newsletteri skupljeni u jedan red na vrhu liste. */
+    val groupBulk: Boolean = true,
+    val rules: List<Rule> = emptyList()
 )
 
 

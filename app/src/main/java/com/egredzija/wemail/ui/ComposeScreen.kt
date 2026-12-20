@@ -93,6 +93,17 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
         }
     }
 
+    // Početni sadržaj: tekst (prazan red za pisanje) i potpis računa na dnu; skica se otvara kakva je spremljena.
+    val initialHtml = remember {
+        val base = args.html.ifEmpty { textToHtml(args.body) }
+        val sig = state.accounts.find { it.id == from }?.signature.orEmpty()
+        if (args.draftId == null && sig.isNotBlank()) (if (base.isBlank()) "<div><br></div>" else base) + sigBlock(sig) else base
+    }
+    // Promjena računa „Od”: zamijeni potpis.
+    var lastFrom by remember { mutableStateOf(from) }
+    androidx.compose.runtime.LaunchedEffect(from) {
+        if (from != lastFrom) { editor.setSignature(state.accounts.find { it.id == from }?.signature.orEmpty()); lastFrom = from }
+    }
     // Zaglavlje (Od, Za, Tema) se skloni dok pišeš; traka za uređivanje ostaje na vrhu.
     var headerShown by remember { mutableStateOf(true) }
     val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
@@ -207,7 +218,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 }
             }
         }
-        RichEditor(editor, args.html.ifEmpty { textToHtml(args.body) }, t("Napiši poruku…"), Modifier.weight(1f).fillMaxWidth(), autoFocus = !focusTo,
+        RichEditor(editor, initialHtml, t("Napiši poruku…"), Modifier.weight(1f).fillMaxWidth(), autoFocus = !focusTo,
             onTyped = { if (imeOpen) headerShown = false })
         if (!imeOpen) Text(t("5 sekundi nakon slanja mail možeš poništiti."), color = wm.dim, fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(wm.header).padding(14.dp))

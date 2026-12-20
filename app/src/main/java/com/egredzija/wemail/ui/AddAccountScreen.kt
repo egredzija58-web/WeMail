@@ -87,6 +87,9 @@ fun AddAccountScreen(store: Store, back: () -> Unit) {
         try { MailSync.syncAccount(ctx.applicationContext, store, id) }
         catch (e: Exception) { sign.error = t("Račun je dodan, ali prva sinkronizacija nije uspjela: {0}", e.message) }
         syncing = false
+        com.egredzija.wemail.sync.PushService.refresh(ctx, restart = true)
+        // Potpis iz Gmaila (ako postoji) preuzme se odmah.
+        runCatching { MailSync.importSignature(ctx.applicationContext, store, id) }
     }
 
     val startPhone = rememberGoogleSignIn(sign) { picked, token ->

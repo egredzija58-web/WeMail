@@ -67,6 +67,14 @@ class EditorState {
         view?.evaluateJavascript("document.getElementById('ed').focus();document.execCommand('styleWithCSS',false,true);document.execCommand('$cmd',false,$a);", null)
     }
 
+    /** Zamijeni potpis na dnu (kod promjene računa „Od”); prazno ga uklanja. */
+    fun setSignature(sigHtml: String) {
+        val block = if (sigHtml.isBlank()) "" else sigBlock(sigHtml)
+        view?.evaluateJavascript("(function(){var e=document.getElementById('ed');var s=e.querySelector('.wm-sig');" +
+            "if(s){if(${JSONObject.quote(block)}===''){s.remove();}else{s.outerHTML=${JSONObject.quote(block)};}}" +
+            "else if(${JSONObject.quote(block)}!==''){e.insertAdjacentHTML('beforeend',${JSONObject.quote(block)});}})()", null)
+    }
+
     /** Vrati HTML sadržaj (asinkrono, na glavnoj niti). */
     fun html(cb: (String) -> Unit) {
         val v = view ?: return cb("")
@@ -75,6 +83,9 @@ class EditorState {
         }
     }
 }
+
+/** Potpis na dnu maila (kao u Gmailu: „-- ” pa potpis). */
+fun sigBlock(sigHtml: String) = "<div class=\"wm-sig\"><br>-- <br>$sigHtml</div>"
 
 /** Obična tekstna poruka → HTML za početni sadržaj (npr. kod prosljeđivanja). */
 fun textToHtml(s: String): String =
@@ -102,7 +113,9 @@ fun RichEditor(state: EditorState, initial: String, placeholder: String, modifie
                     if (!autoFocus) return
                     // Odmah otvori tipkovnicu s kursorom na kraju teksta.
                     view.requestFocus()
-                    view.evaluateJavascript("var e=document.getElementById('ed');e.focus();var r=document.createRange();r.selectNodeContents(e);r.collapse(false);var s=getSelection();s.removeAllRanges();s.addRange(r);", null)
+                    // S potpisom kursor ide na početak (iznad potpisa), inače na kraj teksta.
+                    view.evaluateJavascript("var e=document.getElementById('ed');e.focus();var r=document.createRange();var g=e.querySelector('.wm-sig');" +
+                        "if(g){r.setStart(e,0);r.collapse(true);}else{r.selectNodeContents(e);r.collapse(false);}var s=getSelection();s.removeAllRanges();s.addRange(r);", null)
                     view.postDelayed({
                         (view.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                             .showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)

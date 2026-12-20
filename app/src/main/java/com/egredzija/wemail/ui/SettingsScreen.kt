@@ -225,6 +225,8 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                 }
             }
 
+            ExtraSettings(store)
+
             // ---- Blokirani pošiljatelji ----
             GroupTitle(t("Blokirani pošiljatelji"))
             BoxedList {

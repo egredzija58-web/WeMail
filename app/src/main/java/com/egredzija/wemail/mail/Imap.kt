@@ -58,6 +58,9 @@ object ImapMail {
     }
 
     /** Lozinka ili, za Microsoft račun, svjež pristupni token. */
+    /** Za stalnu vezu (IDLE): korisničko ime i lozinka/token računa. */
+    fun credentials(store: Store, acc: Account): Pair<String, String> = user(acc) to pass(store, acc)
+
     private fun pass(store: Store?, acc: Account): String {
         if (acc.auth != "ms") return Crypto.decrypt(acc.secret)
         return MsOAuth.accessToken(acc.email, Crypto.decrypt(acc.secret)) { nr ->
@@ -159,7 +162,13 @@ object ImapMail {
 
     private fun human(b: Long) = when { b >= 1_048_576 -> String.format(java.util.Locale.ROOT, "%.1f MB", b / 1_048_576.0); b >= 1024 -> "${b / 1024} KB"; else -> "$b B" }
 
-    private class Raw(val msg: Message, val root: String, val role: String, val seen: Boolean, val subject: String)
+    private class Raw(val msg: Message, val root: String, val role: String, val seen: Boolean, val subject: String, val bulk: Boolean = false)
+
+    /** Obavijest ili newsletter prema zaglavljima. */
+    fun isBulkHeaders(m: javax.mail.Message): Boolean = runCatching {
+        m.getHeader("List-Unsubscribe") != null || m.getHeader("List-Id") != null ||
+            m.getHeader("Precedence")?.any { it.trim().lowercase() in setOf("bulk", "list", "junk") } == true
+    }.getOrDefault(false)
 
     /** Sinkronizacija: zadnjih 40 iz Pristigle, 15 iz Poslanog, 10 iz Neželjene pošte. Vraća nove dolazne mailove. */
     fun sync(store: Store, accountId: String): List<Pair<Conversation, Message>> {
@@ -179,7 +188,7 @@ object ImapMail {
                     val n = f.messageCount
                     if (n == 0) return@flatMap emptyList()
                     val msgs = f.getMessages(maxOf(1, n - max + 1), n)
-                    f.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(FetchProfile.Item.FLAGS); add(UIDFolder.FetchProfileItem.UID); add("References"); add("In-Reply-To") })
+                    f.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(FetchProfile.Item.FLAGS); add(UIDFolder.FetchProfileItem.UID); add("References"); add("In-Reply-To"); add("List-Unsubscribe"); add("List-Id"); add("Precedence") })
                     msgs.map { it as MimeMessage }.mapNotNull { m -> toRaw(f, name, m, role, acc, oldMsgs) }
                 } finally { runCatching { f.close(false) } }
             }
@@ -193,8 +202,10 @@ object ImapMail {
         }
         val known = oldMsgs.keys
         store.applySync(acc.id, cleaned)
+        val incoming = cleaned.filter { c -> c.messages.any { !it.mine && it.id !in known } }
+        val silent = com.egredzija.wemail.data.Rules.apply(store, incoming.map { it.id })
         return if (firstSync) emptyList()
-        else cleaned.filter { it.folder == "inbox" && it.unread }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
+        else incoming.filter { it.folder == "inbox" && it.unread && it.id !in silent }.flatMap { c -> c.messages.filter { !it.mine && it.id !in known }.map { c to it } }
     }
 
     private fun toRaw(f: IMAPFolder, name: String, m: MimeMessage, role: String, acc: Account, oldMsgs: Map<String, Message>): Raw? = runCatching {
@@ -215,7 +226,7 @@ object ImapMail {
                                     (m.sentDate ?: m.receivedDate ?: Date()).time, head.ifBlank { body.take(2000) },
                                     quote = quote, quoteFrom = qFrom, attachments = atts, rfcId = m.messageID.orEmpty(), html = htmlOf(m))
                             }
-                            Raw(msg, rootOf(m), role, m.isSet(Flags.Flag.SEEN), m.subject.orEmpty())
+                            Raw(msg, rootOf(m), role, m.isSet(Flags.Flag.SEEN), m.subject.orEmpty(), !mine && isBulkHeaders(m))
                         }.getOrNull()
 
     private fun group(acc: Account, raws: List<Raw>): List<Conversation> {
@@ -229,7 +240,7 @@ object ImapMail {
             Conversation(
                 id = "${acc.id}:" + MessageDigest.getInstance("MD5").digest(root.toByteArray()).joinToString("") { "%02x".format(it) }.take(16),
                 accountId = acc.id, subject = subject, folder = folder, messages = msgs,
-                unread = list.any { it.role != "sent" && !it.seen }, group = others.size > 1, remote = root,
+                unread = list.any { it.role != "sent" && !it.seen }, group = others.size > 1, remote = root, bulk = list.any { it.bulk },
                 hist = list.joinToString(",") { it.msg.id + (if (it.seen) "s" else "u") }.hashCode().toString()
             )
         }.sortedByDescending { it.last.time }
@@ -380,6 +391,17 @@ object ImapMail {
             var p: Part = f.getMessageByUID(uid ?: throw IOException(t("Poruka ne postoji"))) ?: throw IOException(t("Poruka ne postoji"))
             for (i in a.remoteId.split('.').filter { it.isNotEmpty() }) p = (p.content as Multipart).getBodyPart(i.toInt())
             p.inputStream.use { it.readBytes() }
+        } finally { runCatching { f.close(false) } }
+    }
+
+    /** Zaglavlja jedne poruke (npr. List-Unsubscribe) po njezinom id-u. */
+    fun headers(store: Store, acc: Account, msgId: String, names: List<String>): Map<String, String> = withStore(store, acc) { s ->
+        val (name, uid) = splitId(msgId)
+        val f = s.getFolder(name) as IMAPFolder
+        f.open(Folder.READ_ONLY)
+        try {
+            val m = f.getMessageByUID(uid ?: return@withStore emptyMap()) ?: return@withStore emptyMap()
+            names.mapNotNull { n -> m.getHeader(n)?.firstOrNull()?.let { n.lowercase() to MimeUtility.unfold(it) } }.toMap()
         } finally { runCatching { f.close(false) } }
     }
 }
