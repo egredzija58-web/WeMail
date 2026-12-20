@@ -82,7 +82,9 @@ fun textToHtml(s: String): String =
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun RichEditor(state: EditorState, initial: String, placeholder: String, modifier: Modifier = Modifier, onTyped: () -> Unit = {}) {
+fun RichEditor(state: EditorState, initial: String, placeholder: String, modifier: Modifier = Modifier, autoFocus: Boolean = false, onTyped: () -> Unit = {}) {
+    // Najnovija verzija povratnog poziva (WebView se stvara samo jednom).
+    val typed by androidx.compose.runtime.rememberUpdatedState(onTyped)
     val wm = LocalWm.current
     val fg = String.format("#%06X", wm.fg.toArgb() and 0xFFFFFF)
     val dim = String.format("#%06X", wm.dim.toArgb() and 0xFFFFFF)
@@ -96,11 +98,19 @@ fun RichEditor(state: EditorState, initial: String, placeholder: String, modifie
             settings.blockNetworkLoads = true
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest) = true
+                override fun onPageFinished(view: WebView, url: String?) {
+                    if (!autoFocus) return
+                    // Odmah otvori tipkovnicu s kursorom na kraju teksta.
+                    view.requestFocus()
+                    view.evaluateJavascript("var e=document.getElementById('ed');e.focus();var r=document.createRange();r.selectNodeContents(e);r.collapse(false);var s=getSelection();s.removeAllRanges();s.addRange(r);", null)
+                    view.postDelayed({
+                        (view.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                            .showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                    }, 150)
+                }
             }
             // Javlja da korisnik tipka (zaglavlje s adresama se tada skloni).
-            addJavascriptInterface(object {
-                @android.webkit.JavascriptInterface fun typed() { post { onTyped() } }
-            }, "WM")
+            addJavascriptInterface(EditorBridge { post { typed() } }, "WM")
             val doc = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
                 <style>html,body{margin:0;padding:0;background:transparent}
                 #ed{min-height:100vh;padding:14px 18px;box-sizing:border-box;outline:none;color:$fg;font-family:sans-serif;font-size:16px;line-height:1.5;word-wrap:break-word}
@@ -176,4 +186,9 @@ private fun Tool(icon: ImageVector, label: String, highlight: Boolean = false, o
 private fun Sep() {
     val wm = LocalWm.current
     Spacer(Modifier.width(2.dp)); Box(Modifier.width(1.dp).height(24.dp).background(wm.border)); Spacer(Modifier.width(2.dp))
+}
+
+/** Most za JavaScript (javna klasa, da je R8 ne preimenuje). */
+class EditorBridge(private val onTyped: () -> Unit) {
+    @android.webkit.JavascriptInterface fun typed() = onTyped()
 }

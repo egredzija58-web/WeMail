@@ -75,6 +75,21 @@ class Store(context: Context) {
     fun updateConv(id: String, f: (Conversation) -> Conversation) =
         update { s -> s.copy(conversations = s.conversations.map { if (it.id == id) f(it) else it }) }
 
+    /** Makne razgovor samo s telefona (npr. skicu koja je poslana ili ponovno spremljena). */
+    fun dropConv(id: String) = update { s -> s.copy(conversations = s.conversations.filter { it.id != id }) }
+
+    /** Spremi nedovršen mail kao skicu u Arhivu (samo na telefonu). */
+    fun saveDraft(accountId: String, to: String, subject: String, body: String, html: String, atts: List<Attachment>, draftFor: String?): String? {
+        val acc = value.accounts.find { it.id == accountId } ?: return null
+        val me = Person("Ja", acc.email, 0xFF3584E4)
+        val msg = Message(UUID.randomUUID().toString(), me, true, to.split(",").map { it.trim() }.filter { it.isNotEmpty() }, System.currentTimeMillis(), body,
+            status = "draft", html = html, attachments = atts)
+        val conv = Conversation(UUID.randomUUID().toString(), accountId, subject.ifBlank { "(bez teme)" }, "archive", listOf(msg), unread = false,
+            draft = true, draftFor = draftFor ?: "")
+        update { s -> s.copy(conversations = listOf(conv) + s.conversations) }
+        return conv.id
+    }
+
     fun deleteConv(id: String): Conversation? {
         val c = value.conversations.find { it.id == id } ?: return null
         update { s -> s.copy(conversations = s.conversations.filter { it.id != id }) }
@@ -267,12 +282,13 @@ class Store(context: Context) {
     private fun encConv(c: Conversation) = JSONObject().put("id", c.id).put("acc", c.accountId).put("subj", c.subject)
         .put("folder", c.folder).put("unread", c.unread).put("pinned", c.pinned).put("muted", c.muted)
         .put("shade", c.shade ?: JSONObject.NULL).put("group", c.group).put("remote", c.remote).put("hist", c.hist)
+        .put("draft", c.draft).put("draftFor", c.draftFor)
         .put("msgs", JSONArray().apply { c.messages.forEach { put(encMsg(it)) } })
 
     private fun decConv(o: JSONObject) = Conversation(o.getString("id"), o.getString("acc"), o.getString("subj"),
         o.optString("folder", "inbox"), o.getJSONArray("msgs").objs().map(::decMsg), o.optBoolean("unread"),
         o.optBoolean("pinned"), o.optBoolean("muted"), if (o.isNull("shade")) null else o.optLong("shade"), o.optBoolean("group"),
-        o.optString("remote"), o.optString("hist"))
+        o.optString("remote"), o.optString("hist"), o.optBoolean("draft"), o.optString("draftFor"))
 
     private fun encSettings(s: Settings) = JSONObject().put("family", s.family.name).put("mode", s.mode.name).put("accent", s.accent)
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape).put("lText", s.list.textSize)

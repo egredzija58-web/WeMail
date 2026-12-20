@@ -452,4 +452,11 @@ internal val EN: Map<String, String> = mapOf(
     "Odgovor" to "Reply",
     "Odgovori svima" to "Reply all",
     "Pregledaj {0}" to "Preview {0}",
+    "Skica je spremljena u Arhivu" to "Draft saved to Archive",
+    "Zatvoriti mail?" to "Close this mail?",
+    "Mail možeš spremiti kao skicu u Arhivu i kasnije ga dovršiti." to "You can save the mail as a draft in Archive and finish it later.",
+    "Spremi u arhivu" to "Save to archive",
+    "Nastavi pisati" to "Keep writing",
+    "Izađi" to "Discard",
+    "Skica" to "Draft",
 )

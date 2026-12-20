@@ -69,7 +69,10 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     val to = toList.joinToString(", ")
     var subject by remember { mutableStateOf(args.subject) }
     val editor = remember { EditorState() }
-    val atts = remember { androidx.compose.runtime.mutableStateListOf<com.egredzija.wemail.data.Attachment>() }
+    val atts = remember { androidx.compose.runtime.mutableStateListOf<com.egredzija.wemail.data.Attachment>().apply {
+        // Skica: vrati i njezine privitke.
+        args.draftId?.let { id -> state.conversations.find { it.id == id }?.messages?.lastOrNull()?.attachments?.let { addAll(it) } }
+    } }
     val acc = state.accounts.find { it.id == from } ?: state.accounts.first()
     val canSend = toList.isNotEmpty() && chips.all { isEmail(it) } && (toInput.isBlank() || isEmail(cleanAddr(toInput)))
     // Odabir privitaka (jedan ili više); dozvola čitanja ostaje dok se mail ne pošalje.
@@ -95,12 +98,27 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(imeOpen) { if (!imeOpen) headerShown = true }
     var preview by remember { mutableStateOf<Pair<com.egredzija.wemail.data.Attachment, java.io.File>?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    androidx.activity.compose.BackHandler(enabled = preview != null) { preview = null }
+    var askExit by remember { mutableStateOf(false) }
+    // Nema adrese: kursor u polje Za; inače u tekst maila. Tipkovnica se otvara odmah.
+    val toFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusTo = remember { chips.isEmpty() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (focusTo) { kotlinx.coroutines.delay(250); runCatching { toFocus.requestFocus() } } }
+    androidx.activity.compose.BackHandler(enabled = true) { if (preview != null) preview = null else askExit = true }
+    // Spremanje skice u Arhivu; stara skica (ako je mail otvoren iz nje) se zamijeni.
+    fun saveDraft() {
+        editor.html { html ->
+            val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+            args.draftId?.let { store.dropConv(it) }
+            store.saveDraft(acc.id, to, if (replyConv != null) "Re: " + replyConv.subject.removePrefix("Re: ") else subject.trim(), plain, html, atts.toList(), replyConv?.id)
+            android.widget.Toast.makeText(ctx, t("Skica je spremljena u Arhivu"), android.widget.Toast.LENGTH_SHORT).show()
+            back()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(wm.view).imePadding()) {
         HeaderBar(if (replyConv != null) t("Odgovor") else t("Novi mail"),
-            start = { IconBtn(Icons.Filled.Close, t("Odustani"), onClick = back) },
+            start = { IconBtn(Icons.Filled.Close, t("Odustani")) { askExit = true } },
             end = {
                 Box(Modifier.padding(end = 4.dp).height(36.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (canSend) wm.accentFill else mix(wm.header, wm.fg, 0.12f))
@@ -108,6 +126,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                         editor.html { html ->
                             val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
                             val cleanHtml = if (plain.isEmpty() && html.replace(Regex("<[^>]+>"), "").isBlank()) "" else html
+                            args.draftId?.let { store.dropConv(it) }
                             if (replyConv != null) store.reply(replyConv.id, plain, cleanHtml, atts.toList(), toList)?.let { mid ->
                                 Outbox.send(store, ctx, Outbox.Item(replyConv.id, mid, acc.id, acc.name, to.trim(), replyConv.subject, plain, newConv = false))
                             }
@@ -137,7 +156,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 }
             }
             Divider()
-            RecipientField(t("Za"), chips, toInput, { toInput = it }, people)
+            RecipientField(t("Za"), chips, toInput, { toInput = it }, people, focus = toFocus)
             Divider()
             // U odgovoru tema ostaje tema razgovora (da mail ostane u istom razgovoru).
             if (replyConv != null) Text((if (replyConv.subject.startsWith("Re:", true)) "" else "Re: ") + replyConv.subject, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp,
@@ -182,12 +201,24 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 }
             }
         }
-        RichEditor(editor, textToHtml(args.body), t("Napiši poruku…"), Modifier.weight(1f).fillMaxWidth(),
+        RichEditor(editor, args.html.ifEmpty { textToHtml(args.body) }, t("Napiši poruku…"), Modifier.weight(1f).fillMaxWidth(), autoFocus = !focusTo,
             onTyped = { if (imeOpen) headerShown = false })
         if (!imeOpen) Text(t("5 sekundi nakon slanja mail možeš poništiti."), color = wm.dim, fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(wm.header).padding(14.dp))
     }
     preview?.let { (a, f) -> FileViewer(a, f) { preview = null } }
+    if (askExit) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askExit = false },
+        containerColor = wm.card,
+        title = { Text(t("Zatvoriti mail?"), color = wm.fg) },
+        text = { Text(t("Mail možeš spremiti kao skicu u Arhivu i kasnije ga dovršiti."), color = wm.dim) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askExit = false; saveDraft() }) { Text(t("Spremi u arhivu"), color = wm.accentText, fontWeight = FontWeight.Bold) } },
+        dismissButton = {
+            Row {
+                androidx.compose.material3.TextButton(onClick = { askExit = false }) { Text(t("Nastavi pisati"), color = wm.fg) }
+                androidx.compose.material3.TextButton(onClick = { askExit = false; back() }) { Text(t("Izađi"), color = wm.error) }
+            }
+        })
     }
 }
 

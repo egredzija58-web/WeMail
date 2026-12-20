@@ -11,3 +11,7 @@
 -dontwarn javax.security.**
 -dontwarn com.sun.mail.**
 -dontwarn javax.activation.**
+
+# Most JavaScript → aplikacija (uređivač maila).
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keepattributes JavascriptInterface

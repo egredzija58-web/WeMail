@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -92,7 +93,8 @@ private fun fold(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.For
 
 /** Polje primatelja: valjane adrese postaju zaobljeni čipovi (kao u Gmailu), uz prijedloge iz dosadašnjih mailova. */
 @Composable
-fun RecipientField(label: String, chips: SnapshotStateList<String>, input: String, onInput: (String) -> Unit, people: List<Person>) {
+fun RecipientField(label: String, chips: SnapshotStateList<String>, input: String, onInput: (String) -> Unit, people: List<Person>,
+                   focus: androidx.compose.ui.focus.FocusRequester? = null) {
     val wm = LocalWm.current
     var focused by remember { mutableStateOf(false) }
     val byEmail = remember(people) { people.associateBy { it.email.lowercase() } }
@@ -139,6 +141,7 @@ fun RecipientField(label: String, chips: SnapshotStateList<String>, input: Strin
                     keyboardActions = KeyboardActions(onNext = { if (input.isNotBlank()) commit() else defaultKeyboardAction(ImeAction.Next) }),
                     cursorBrush = SolidColor(wm.accentText),
                     modifier = Modifier.weight(1f).widthIn(min = 120.dp).padding(vertical = 5.dp)
+                        .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                         .onFocusChanged { f -> if (focused && !f.isFocused) commit(); focused = f.isFocused }
                         .onPreviewKeyEvent { e ->
                             if (e.type == KeyEventType.KeyDown && e.key == Key.Backspace && input.isEmpty() && chips.isNotEmpty()) { chips.removeAt(chips.lastIndex); true } else false

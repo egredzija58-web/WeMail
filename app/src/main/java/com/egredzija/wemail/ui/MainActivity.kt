@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 sealed class Screen {
     data object Inbox : Screen()
     data class Thread(val convId: String) : Screen()
-    data class Compose(val accountId: String? = null, val to: String = "", val subject: String = "", val body: String = "", val replyConv: String? = null) : Screen()
+    data class Compose(val accountId: String? = null, val to: String = "", val subject: String = "", val body: String = "", val replyConv: String? = null, val draftId: String? = null, val html: String = "") : Screen()
     data object Settings : Screen()
     data object AddAccount : Screen()
 }

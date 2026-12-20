@@ -109,7 +109,10 @@ data class Conversation(
     val group: Boolean = false,
     /** Gmail thread id i njegov historyId (ako se nije promijenio, ne preuzima se ponovno). */
     val remote: String = "",
-    val hist: String = ""
+    val hist: String = "",
+    /** Spremljena skica (samo na telefonu); draftFor = razgovor na koji je odgovor, ili prazno za novi mail. */
+    val draft: Boolean = false,
+    val draftFor: String = ""
 ) {
     val last: Message get() = messages.last()
     val participants: List<Person> get() = messages.map { it.from }.distinctBy { it.email }

@@ -181,6 +181,13 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     var bulkMenu by remember { mutableStateOf(false) }
     fun toggleSel(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
     fun endSelect() { selected.clear(); selecting = false; bulkMenu = false }
+    // Skica se otvara izravno u pisanju.
+    fun openConv(c: Conversation) {
+        if (c.draft) {
+            val m = c.last
+            push(Screen.Compose(c.accountId, m.to.joinToString(", "), c.subject, m.body, replyConv = c.draftFor.ifEmpty { null }, draftId = c.id, html = m.html))
+        } else { store.markRead(c.id); push(Screen.Thread(c.id)) }
+    }
     var swipeOpen by remember { mutableStateOf<String?>(null) }
     var undo by remember { mutableStateOf<Undo?>(null) }
     val accById = accounts.associateBy { it.id }
@@ -364,7 +371,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                 pinned.forEach { c ->
                                     MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id, selecting = selecting, selected = c.id in selected,
                                         onSwipe = { open -> swipeOpen = if (open) c.id else null },
-                                        onOpen = { if (selecting) toggleSel(c.id) else if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
+                                        onOpen = { if (selecting) toggleSel(c.id) else if (swipeOpen != null) swipeOpen = null else openConv(c) },
                                         onLong = { if (selecting) toggleSel(c.id) else { swipeOpen = null; menuFor = c.id } },
                                         onDelete = { undo = deleteUndo(store, c.id); swipeOpen = null },
                                         onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
@@ -419,7 +426,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                             roundTop = key == "read" && i == 0, roundBottom = key == "read" && i == list.lastIndex,
                                             selecting = selecting, selected = c.id in selected,
                                             onSwipe = { open -> swipeOpen = if (open) c.id else null },
-                                            onOpen = { if (selecting) toggleSel(c.id) else if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
+                                            onOpen = { if (selecting) toggleSel(c.id) else if (swipeOpen != null) swipeOpen = null else openConv(c) },
                                             onLong = { if (selecting) toggleSel(c.id) else { swipeOpen = null; menuFor = c.id } },
                                             onDelete = { undo = deleteUndo(store, c.id); swipeOpen = null },
                                             onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
@@ -591,7 +598,8 @@ private fun DrawerHandle(left: Boolean, colors: List<Long>, onOpen: () -> Unit) 
         .clickable(onClickLabel = t("Mape i računi"), role = Role.Button, onClick = onOpen)
         .semantics { contentDescription = t("Mape i računi") },
         contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd) {
-        Column(Modifier.width(26.dp).clip(shape).background(if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f))
+        // Pomaknuta 3 dp preko ruba zaslona, pa se obrub uz rub ne vidi.
+        Column(Modifier.offset(x = if (left) (-3).dp else 3.dp).width(29.dp).clip(shape).background(if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f))
             .border(2.dp, wm.accentFill, shape).padding(vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             colors.take(8).forEach { c -> Box(Modifier.size(11.dp).clip(CircleShape).background(fit(Color(c), Color.White, Color.Black))) }
@@ -714,6 +722,7 @@ private fun MailRow(
                                 Text((if (last.mine) t("Ja: ") else "") + cleanPreview(last.body), color = wm.dim, fontSize = (13 * ts).sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (c.group) { Spacer(Modifier.width(6.dp)); Tag(t("Grupa"), mix(wm.view, wm.fg, 0.1f), wm.fg) }
+                                if (c.draft) { Spacer(Modifier.width(6.dp)); Tag(t("Skica"), wm.accentFill, Color.White) }
                                 if (showAcct && acc != null) {
                                     Spacer(Modifier.width(6.dp))
                                     val soft = wm.soft(accColor)
