@@ -82,7 +82,7 @@ fun textToHtml(s: String): String =
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun RichEditor(state: EditorState, initial: String, placeholder: String, modifier: Modifier = Modifier) {
+fun RichEditor(state: EditorState, initial: String, placeholder: String, modifier: Modifier = Modifier, onTyped: () -> Unit = {}) {
     val wm = LocalWm.current
     val fg = String.format("#%06X", wm.fg.toArgb() and 0xFFFFFF)
     val dim = String.format("#%06X", wm.dim.toArgb() and 0xFFFFFF)
@@ -97,12 +97,17 @@ fun RichEditor(state: EditorState, initial: String, placeholder: String, modifie
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest) = true
             }
+            // Javlja da korisnik tipka (zaglavlje s adresama se tada skloni).
+            addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface fun typed() { post { onTyped() } }
+            }, "WM")
             val doc = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
                 <style>html,body{margin:0;padding:0;background:transparent}
                 #ed{min-height:100vh;padding:14px 18px;box-sizing:border-box;outline:none;color:$fg;font-family:sans-serif;font-size:16px;line-height:1.5;word-wrap:break-word}
                 #ed:empty:before{content:attr(data-ph);color:$dim}
                 a{color:$link} img{max-width:100%}</style></head>
-                <body><div id="ed" contenteditable="true" data-ph="${placeholder.replace("\"", "")}">$initial</div></body></html>"""
+                <body><div id="ed" contenteditable="true" data-ph="${placeholder.replace("\"", "")}">$initial</div>
+                <script>document.getElementById('ed').addEventListener('input',function(){WM.typed()});</script></body></html>"""
             loadDataWithBaseURL("https://wemail.invalid/", doc, "text/html", "utf-8", null)
             state.view = this
         }

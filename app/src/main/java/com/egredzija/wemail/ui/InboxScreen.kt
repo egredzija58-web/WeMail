@@ -1,5 +1,7 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.LibraryAddCheck
@@ -534,7 +536,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         val leftSide = state.settings.drawerSide == "left"
         if (accounts.isNotEmpty() && !selecting) AnimatedVisibility(!drawer, enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(if (leftSide) Alignment.CenterStart else Alignment.CenterEnd)) {
-            DrawerHandle(leftSide) { drawer = true }
+            DrawerHandle(leftSide, accounts.map { it.color }) { drawer = true }
         }
         AnimatedVisibility(drawer, enter = slideInHorizontally { if (leftSide) -it else it }, exit = slideOutHorizontally { if (leftSide) -it else it },
             modifier = Modifier.align(if (leftSide) Alignment.CenterStart else Alignment.CenterEnd)) {
@@ -572,24 +574,28 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     }
 }
 
+/** Ručka izbornika: narančasti rub, siva unutra, krugovi u bojama računa i zupčanik postavki na dnu. */
 @Composable
-private fun DrawerHandle(left: Boolean, onOpen: () -> Unit) {
+private fun DrawerHandle(left: Boolean, colors: List<Long>, onOpen: () -> Unit) {
     val wm = LocalWm.current
     val density = LocalDensity.current
     var drag by remember { mutableFloatStateOf(0f) }
-    val shape = if (left) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp) else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
-    Box(Modifier.width(30.dp).height(96.dp)
+    val shape = if (left) RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp) else RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)
+    Box(Modifier.width(40.dp)
         .pointerInput(left) {
             detectHorizontalDragGestures(onDragStart = { drag = 0f }, onDragEnd = { drag = 0f }) { ch, amount ->
                 ch.consume(); drag += if (left) amount else -amount
                 if (drag > with(density) { 24.dp.toPx() }) { drag = 0f; onOpen() }
             }
         }
-        .clickable(onClickLabel = t("Mape i računi"), role = Role.Button, onClick = onOpen),
+        .clickable(onClickLabel = t("Mape i računi"), role = Role.Button, onClick = onOpen)
+        .semantics { contentDescription = t("Mape i računi") },
         contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd) {
-        Box(Modifier.width(16.dp).height(72.dp).clip(shape).background(wm.accentFill.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
-            Icon(if (left) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft, t("Mape i računi"),
-                tint = Color.White, modifier = Modifier.size(18.dp))
+        Column(Modifier.width(26.dp).clip(shape).background(if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f))
+            .border(2.dp, wm.accentFill, shape).padding(vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            colors.take(8).forEach { c -> Box(Modifier.size(11.dp).clip(CircleShape).background(fit(Color(c), Color.White, Color.Black))) }
+            Icon(Icons.Outlined.Settings, null, tint = wm.dim, modifier = Modifier.size(14.dp))
         }
     }
 }

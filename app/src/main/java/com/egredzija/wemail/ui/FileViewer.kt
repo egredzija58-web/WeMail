@@ -156,38 +156,44 @@ private fun ImagePane(file: File) {
     }
 }
 
+/**
+ * PDF se prikazuje pdf.js-om u WebViewu (datoteke u assets/pdfjs), da se vide i ispunjena polja obrazaca.
+ * Sve se poslužuje lokalno (appassets.androidplatform.net se ne dohvaća s mreže); ostali zahtjevi se odbijaju.
+ */
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun PdfPane(file: File) {
-    val width = (LocalConfiguration.current.screenWidthDp * LocalContext.current.resources.displayMetrics.density).toInt()
-    var pages by remember { mutableStateOf<List<Bitmap>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(file) {
-        pages = withContext(Dispatchers.IO) {
-            runCatching {
-                PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { r ->
-                    (0 until minOf(r.pageCount, 60)).map { i ->
-                        r.openPage(i).use { p ->
-                            val h = (width.toFloat() * p.height / p.width).toInt()
-                            Bitmap.createBitmap(width, h, Bitmap.Config.ARGB_8888).also { bm ->
-                                bm.eraseColor(android.graphics.Color.WHITE)
-                                p.render(bm, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+    androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
+        android.webkit.WebView(ctx).apply {
+            setBackgroundColor(android.graphics.Color.rgb(29, 29, 29))
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+            settings.setSupportZoom(true)
+            webViewClient = object : android.webkit.WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest) = true
+                override fun shouldInterceptRequest(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse {
+                    val u = request.url
+                    fun deny() = android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                    if (u.host != "appassets.androidplatform.net") return deny()
+                    val path = u.path ?: return deny()
+                    return runCatching {
+                        when {
+                            path == "/doc.pdf" -> android.webkit.WebResourceResponse("application/pdf", null, file.inputStream())
+                            path.startsWith("/pdfjs/") && !path.contains("..") -> {
+                                val mime = when { path.endsWith(".mjs") || path.endsWith(".js") -> "text/javascript"; path.endsWith(".html") -> "text/html"; else -> "application/octet-stream" }
+                                android.webkit.WebResourceResponse(mime, "utf-8", ctx.assets.open(path.removePrefix("/")))
                             }
+                            else -> deny()
                         }
-                    }
+                    }.getOrElse { deny() }
                 }
-            }.getOrNull()
+            }
+            loadUrl("https://appassets.androidplatform.net/pdfjs/viewer.html")
         }
-        failed = pages == null
-    }
-    val ps = pages
-    when {
-        ps != null -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ps) { bm -> Image(bm.asImageBitmap(), null, modifier = Modifier.fillMaxWidth().aspectRatio(bm.width.toFloat() / bm.height)) }
-            item { Text(t("{0} str.", ps.size), color = Color(0xFFBBBBBB), fontSize = 12.sp, modifier = Modifier.padding(12.dp)) }
-        }
-        failed -> Text(t("Datoteka se ne može prikazati."), color = Color.White)
-        else -> Loading()
-    }
+    })
 }
 
 @Composable

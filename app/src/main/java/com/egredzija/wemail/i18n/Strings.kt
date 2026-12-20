@@ -451,4 +451,5 @@ internal val EN: Map<String, String> = mapOf(
     "Dodirni ručku ili je povuci prema sredini za izbornik s mapama i računima." to "Tap the handle or drag it towards the middle for the folders and accounts menu.",
     "Odgovor" to "Reply",
     "Odgovori svima" to "Reply all",
+    "Pregledaj {0}" to "Preview {0}",
 )

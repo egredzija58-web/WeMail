@@ -1,6 +1,10 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.egredzija.wemail.ui
 
+import androidx.compose.foundation.layout.isImeVisible
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.egredzija.wemail.i18n.t
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -85,6 +89,15 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
         }
     }
 
+    // Zaglavlje (Od, Za, Tema) se skloni dok pišeš; traka za uređivanje ostaje na vrhu.
+    var headerShown by remember { mutableStateOf(true) }
+    val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    androidx.compose.runtime.LaunchedEffect(imeOpen) { if (!imeOpen) headerShown = true }
+    var preview by remember { mutableStateOf<Pair<com.egredzija.wemail.data.Attachment, java.io.File>?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = preview != null) { preview = null }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(wm.view).imePadding()) {
         HeaderBar(if (replyConv != null) t("Odgovor") else t("Novi mail"),
             start = { IconBtn(Icons.Filled.Close, t("Odustani"), onClick = back) },
@@ -107,6 +120,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                     Text(t("Pošalji"), color = if (canSend) Color.White else wm.dim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             })
+        androidx.compose.animation.AnimatedVisibility(headerShown, enter = androidx.compose.animation.expandVertically(), exit = androidx.compose.animation.shrinkVertically()) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().clickable(enabled = replyConv == null) { pickFrom = !pickFrom }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Od"), color = wm.dim, fontSize = 14.sp, modifier = Modifier.width(52.dp))
@@ -131,12 +145,35 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
             else Field(t("Tema"), subject, { subject = it }, bold = true)
             Divider()
         }
-        EditorToolbar(editor) { picker.launch(arrayOf("*/*")) }
+        }
+        // Povlačenje trake prema dolje vraća zaglavlje, prema gore ga sklanja.
+        Box(Modifier.pointerInput(Unit) {
+            var acc = 0f
+            detectVerticalDragGestures(onDragStart = { acc = 0f }) { ch, dy ->
+                acc += dy
+                if (acc > 30f) { headerShown = true; acc = 0f } else if (acc < -30f) { headerShown = false; acc = 0f }
+                ch.consume()
+            }
+        }) { EditorToolbar(editor) { picker.launch(arrayOf("*/*")) } }
         // Privici koji idu s mailom
         if (atts.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             atts.forEach { a ->
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(mix(wm.view, wm.fg, 0.08f)).padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Dodir na privitak: pregled prije slanja.
+                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(mix(wm.view, wm.fg, 0.08f))
+                    .clickable(onClickLabel = t("Pregledaj {0}", a.name)) {
+                        scope.launch {
+                            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { localCopy(ctx, a) } }
+                                .onSuccess { f ->
+                                    if (viewKind(a) != null) preview = a to f
+                                    else runCatching {
+                                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse(a.local), a.mime.ifEmpty { "*/*" })
+                                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }
+                                }
+                        }
+                    }
+                    .padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.AttachFile, null, tint = wm.dim, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("${a.name} · ${a.size}", color = wm.fg, fontSize = 13.sp, maxLines = 1, modifier = Modifier.widthIn(max = 220.dp),
@@ -145,9 +182,12 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 }
             }
         }
-        RichEditor(editor, textToHtml(args.body), t("Napiši poruku…"), Modifier.weight(1f).fillMaxWidth())
-        Text(t("5 sekundi nakon slanja mail možeš poništiti."), color = wm.dim, fontSize = 12.sp,
+        RichEditor(editor, textToHtml(args.body), t("Napiši poruku…"), Modifier.weight(1f).fillMaxWidth(),
+            onTyped = { if (imeOpen) headerShown = false })
+        if (!imeOpen) Text(t("5 sekundi nakon slanja mail možeš poništiti."), color = wm.dim, fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(wm.header).padding(14.dp))
+    }
+    preview?.let { (a, f) -> FileViewer(a, f) { preview = null } }
     }
 }
 
