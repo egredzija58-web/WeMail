@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object MsOAuth {
     /** ID aplikacije „WeMail” iz Microsoft Entra (javan podatak, nije tajna). */
-    const val CLIENT_ID = ""
+    const val CLIENT_ID = "fcf5c849-f45a-49d7-96dd-a657e24fbf5a"
     val configured: Boolean get() = CLIENT_ID.isNotEmpty()
 
     private const val AUTHORITY = "https://login.microsoftonline.com/common/oauth2/v2.0"
