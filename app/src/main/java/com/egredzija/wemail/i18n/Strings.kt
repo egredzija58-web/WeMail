@@ -496,7 +496,7 @@ internal val EN: Map<String, String> = mapOf(
     "Obriši pravilo" to "Delete rule",
     "Instant obavijesti i grupiranje" to "Instant notifications and grouping",
     "Instant obavijesti" to "Instant notifications",
-    "Stalna veza s poslužiteljem: mail stiže odmah, ne svakih 15 minuta. Android tada prikazuje tihu obavijest „WeMail čeka nove mailove”." to "A constant connection to the server: mail arrives instantly, not every 15 minutes. Android then shows a quiet notification "WeMail is waiting for new mail".",
+    "Stalna veza s poslužiteljem: mail stiže odmah, ne svakih 15 minuta. Android tada prikazuje tihu obavijest „WeMail čeka nove mailove”." to "A constant connection to the server: mail arrives instantly, not every 15 minutes. Android then shows a quiet notification “WeMail is waiting for new mail”.",
     "Grupiraj obavijesti i newslettere" to "Group notifications and newsletters",
     "Temu, Alibaba, Google obavijesti i sl. skupljene u jedan red na vrhu liste." to "Temu, Alibaba, Google notifications and similar collected in one row at the top of the list.",
     "Potpisi" to "Signatures",
