@@ -652,7 +652,7 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
                 val pointLeft = (!left && !open) || (left && open)
                 Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) {
                     Icon(if (pointLeft) Icons.AutoMirrored.Filled.KeyboardArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
-                        tint = Color.White, modifier = Modifier.size(24.dp))
+                        tint = if (wm.dark) Color.White else wm.fg, modifier = Modifier.size(24.dp))
                 }
             }
             if (!left) arrow()
