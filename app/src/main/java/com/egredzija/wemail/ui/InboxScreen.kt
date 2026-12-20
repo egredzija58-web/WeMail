@@ -570,7 +570,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                         onClose = { drawer = false })
                 }
             }
-            val hW = with(density) { 50.dp.toPx() }
+            val hW = with(density) { 72.dp.toPx() }
             val overlap = with(density) { 2.dp.toPx() }
             // Ručka je spojena s izbornikom: prekriva njegov obrub na mjestu spoja, pa obrub ide oko oboje.
             val hX = if (leftSide) panelX + panelPx - overlap else panelX - hW + overlap
@@ -616,7 +616,7 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
     val shape = if (left) RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp) else RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
     // Zatvoren: povuci prema sredini; otvoren: povuci natrag prema rubu.
     val inward = if (open) -1f else 1f
-    Box(Modifier.width(50.dp)
+    Box(Modifier.width(72.dp)
         .pointerInput(left, open) {
             detectHorizontalDragGestures(onDragStart = { drag = 0f }, onDragEnd = { drag = 0f }) { ch, amount ->
                 ch.consume(); drag += (if (left) amount else -amount) * inward
@@ -628,7 +628,7 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
         contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd) {
         val closedBg = if (wm.dark) mix(wm.card, Color.White, 0.08f) else mix(wm.view, wm.fg, 0.12f)
         val line = wm.accentFill
-        Column(Modifier.width(36.dp).clip(shape)
+        Row(Modifier.width(58.dp).clip(shape)
             // Otvorena ručka dobije boju izbornika, da izgledaju kao jedan prozor.
             .background(mix(closedBg, wm.bg, prog))
             .drawBehind {
@@ -646,7 +646,17 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
                 drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
             }
             .padding(vertical = 11.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            verticalAlignment = Alignment.CenterVertically) {
+            // Bijela strelica na vanjskoj strani: prema sredini kad je zatvoreno, natrag prema rubu kad je otvoreno.
+            val arrow = @Composable {
+                val pointLeft = (!left && !open) || (left && open)
+                Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) {
+                    Icon(if (pointLeft) Icons.AutoMirrored.Filled.KeyboardArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                        tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+            if (!left) arrow()
+            Column(Modifier.width(36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
             accounts.take(8).forEach { a ->
                 val c = fit(Color(a.color), Color.White, Color.Black)
                 Box(Modifier.size(19.dp).clip(CircleShape).background(c), contentAlignment = Alignment.Center) {
@@ -654,6 +664,8 @@ private fun DrawerHandle(left: Boolean, accounts: List<Account>, open: Boolean, 
                 }
             }
             Icon(Icons.Outlined.Settings, null, tint = wm.dim, modifier = Modifier.size(18.dp))
+            }
+            if (left) arrow()
         }
     }
 }
