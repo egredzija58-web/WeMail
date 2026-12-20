@@ -194,7 +194,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             ) {
                 item(key = "who") { Participants(conv, acc?.email) { p -> askFor = p } }
                 // Najnoviji gore (zadano) ili dolje; indeks i ostaje indeks u razgovoru.
-                val order = conv.messages.indices.let { if (newestFirst) it.reversed() else it.toList() }
+                val order: List<Int> = conv.messages.indices.let { if (newestFirst) it.reversed().toList() else it.toList() }
                 items(order, key = { conv.messages[it].id }) { i ->
                     val m = conv.messages[i]
                     val retry = { Outbox.retry(store, ctx, conv.id, m.id) }
