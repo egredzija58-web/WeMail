@@ -361,7 +361,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
-                        bottomStart = 14.dp, bottomEnd = 14.dp)).background(wm.view)) {
+                        bottomStart = if (atFirstEdge) 0.dp else 14.dp, bottomEnd = if (atLastEdge) 0.dp else 14.dp)).background(wm.view)) {
                         if (pinned.isNotEmpty()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))) {
                                 Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -382,7 +382,19 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                             }
                             Divider()
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 10.dp).clip(RectangleShape)) {
+                        // Donji rub vidljivog dijela liste: zaobljeni kutovi uvučenog bloka pročitanih (5 dp od ruba).
+                        val listClip = remember(density) {
+                            androidx.compose.foundation.shape.GenericShape { sz, _ ->
+                                val r = with(density) { 12.dp.toPx() }; val ins = with(density) { 5.dp.toPx() }
+                                val w = sz.width; val h = sz.height
+                                moveTo(0f, 0f); lineTo(w, 0f); lineTo(w, h - r); lineTo(w - ins, h - r)
+                                arcTo(androidx.compose.ui.geometry.Rect(w - ins - 2 * r, h - 2 * r, w - ins, h), 0f, 90f, false)
+                                lineTo(ins + r, h)
+                                arcTo(androidx.compose.ui.geometry.Rect(ins, h - 2 * r, ins + 2 * r, h), 90f, 90f, false)
+                                lineTo(0f, h - r); close()
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 10.dp).clip(listClip)) {
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize().nestedScroll(conn).offset { IntOffset(0, (pull * 0.6f).roundToInt()) },
