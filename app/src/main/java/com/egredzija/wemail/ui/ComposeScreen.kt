@@ -50,7 +50,8 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     val ctx = LocalContext.current
     val state by store.state.collectAsState()
     if (state.accounts.isEmpty()) { androidx.compose.runtime.LaunchedEffect(Unit) { back() }; return }
-    var from by remember { mutableStateOf(args.accountId ?: state.accounts.first().id) }
+    val replyConv = args.replyConv?.let { id -> state.conversations.find { it.id == id } }
+    var from by remember { mutableStateOf(replyConv?.accountId ?: args.accountId ?: state.accounts.first().id) }
     var pickFrom by remember { mutableStateOf(false) }
     val chips = remember { androidx.compose.runtime.mutableStateListOf<String>().apply {
         args.to.split(',', ';').map { cleanAddr(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.forEach { add(it) } } }
@@ -85,7 +86,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(wm.view).imePadding()) {
-        HeaderBar(t("Novi mail"),
+        HeaderBar(if (replyConv != null) t("Odgovor") else t("Novi mail"),
             start = { IconBtn(Icons.Filled.Close, t("Odustani"), onClick = back) },
             end = {
                 Box(Modifier.padding(end = 4.dp).height(36.dp).clip(RoundedCornerShape(8.dp))
@@ -94,7 +95,10 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                         editor.html { html ->
                             val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
                             val cleanHtml = if (plain.isEmpty() && html.replace(Regex("<[^>]+>"), "").isBlank()) "" else html
-                            store.newConversation(acc.id, to.trim(), subject.trim(), plain, cleanHtml, atts.toList())?.let { (cid, mid) ->
+                            if (replyConv != null) store.reply(replyConv.id, plain, cleanHtml, atts.toList(), toList)?.let { mid ->
+                                Outbox.send(store, ctx, Outbox.Item(replyConv.id, mid, acc.id, acc.name, to.trim(), replyConv.subject, plain, newConv = false))
+                            }
+                            else store.newConversation(acc.id, to.trim(), subject.trim(), plain, cleanHtml, atts.toList())?.let { (cid, mid) ->
                                 Outbox.send(store, ctx, Outbox.Item(cid, mid, acc.id, acc.name, to.trim(), subject.trim().ifBlank { t("(bez teme)") }, plain, newConv = true))
                             }
                             back()
@@ -104,7 +108,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                 }
             })
         Column(Modifier.padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().clickable { pickFrom = !pickFrom }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(enabled = replyConv == null) { pickFrom = !pickFrom }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Od"), color = wm.dim, fontSize = 14.sp, modifier = Modifier.width(52.dp))
                 SolidBadge(acc.name, Color(acc.color), 22.dp)
                 Spacer(Modifier.width(8.dp))
@@ -121,7 +125,10 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
             Divider()
             RecipientField(t("Za"), chips, toInput, { toInput = it }, people)
             Divider()
-            Field(t("Tema"), subject, { subject = it }, bold = true)
+            // U odgovoru tema ostaje tema razgovora (da mail ostane u istom razgovoru).
+            if (replyConv != null) Text((if (replyConv.subject.startsWith("Re:", true)) "" else "Re: ") + replyConv.subject, color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                modifier = Modifier.padding(vertical = 14.dp))
+            else Field(t("Tema"), subject, { subject = it }, bold = true)
             Divider()
         }
         EditorToolbar(editor) { picker.launch(arrayOf("*/*")) }

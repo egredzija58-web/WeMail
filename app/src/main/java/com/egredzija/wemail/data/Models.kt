@@ -164,7 +164,11 @@ data class Settings(
     /** Otvoreni mail: true = web prikaz (HTML kao u pregledniku), false = samo tekst. */
     val mailWeb: Boolean = true,
     /** Upit za rad u pozadini je već prikazan (Dopusti ili Ne sada). */
-    val batteryAsked: Boolean = false
+    val batteryAsked: Boolean = false,
+    /** Razgovor: najnoviji mail na vrhu (true) ili na dnu. */
+    val newestFirst: Boolean = true,
+    /** Ručka bočnog izbornika s mapama: "right" ili "left" rub. */
+    val drawerSide: String = "right"
 )
 
 

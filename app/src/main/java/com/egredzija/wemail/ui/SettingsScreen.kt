@@ -132,6 +132,11 @@ fun SettingsScreen(store: Store, back: () -> Unit, push: (Screen) -> Unit) {
                         "full" -> t("Razgovor se otvara kao Cijeli mailovi.")
                         else -> t("Kao dosad: razgovor se otvara kao Poruke.")
                     } + t(" Gumbom na vrhu razgovora i dalje možeš promijeniti prikaz."), color = wm.dim, fontSize = 12.sp)
+                    Text(t("Redoslijed mailova u razgovoru"), color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                    Segmented(listOf("new" to t("Najnoviji gore"), "old" to t("Najnoviji dolje")), if (s.newestFirst) "new" else "old") { v -> store.settings { it.copy(newestFirst = v == "new") } }
+                    Text(t("Ručka izbornika s mapama"), color = wm.fg, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                    Segmented(listOf("left" to t("Lijevi rub"), "right" to t("Desni rub")), s.drawerSide) { v -> store.settings { it.copy(drawerSide = v) } }
+                    Text(t("Dodirni ručku ili je povuci prema sredini za izbornik s mapama i računima."), color = wm.dim, fontSize = 12.sp)
                 }
             }
 

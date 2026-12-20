@@ -364,8 +364,12 @@ object MailSync {
         val acc = store.value.accounts.find { it.id == c.accountId } ?: throw IOException(t("Račun ne postoji"))
         val me = acc.email.lowercase()
         val earlier = c.messages.filter { it.id != msgId && it.status == "sent" }
+        val explicit = m.to.flatMap { it.split(",", ";") }.map { it.trim() }.filter { it.contains("@") }
         val (to, cc, subject) = if (earlier.isEmpty()) {
-            Triple(m.to.flatMap { it.split(",", ";") }.map { it.trim() }.filter { it.contains("@") }, emptyList<String>(), c.subject)
+            Triple(explicit, emptyList<String>(), c.subject)
+        } else if (explicit.isNotEmpty() && explicit.size == m.to.size) {
+            // Odgovor s ekrana za pisanje: primatelji kako su upisani (prvi u Za, ostali u Kopiju).
+            Triple(explicit.take(1), explicit.drop(1), if (c.subject.startsWith("Re:", true)) c.subject else "Re: " + c.subject)
         } else {
             val lastIn = earlier.lastOrNull { !it.mine }
             val main = listOfNotNull(lastIn?.from?.email).ifEmpty { earlier.last().to.take(1) }

@@ -1,5 +1,8 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.LibraryAddCheck
 import com.egredzija.wemail.i18n.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -170,15 +173,23 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         }
     }
     var menuFor by remember { mutableStateOf<String?>(null) }
+    // Označavanje više mailova
+    var selecting by remember { mutableStateOf(false) }
+    val selected = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var bulkMenu by remember { mutableStateOf(false) }
+    fun toggleSel(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
+    fun endSelect() { selected.clear(); selecting = false; bulkMenu = false }
     var swipeOpen by remember { mutableStateOf<String?>(null) }
     var undo by remember { mutableStateOf<Undo?>(null) }
     val accById = accounts.associateBy { it.id }
 
     LaunchedEffect(undo) { if (undo != null) { delay(4000); undo = null } }
-    androidx.activity.compose.BackHandler(enabled = searchOpen || drawer || menuFor != null || swipeOpen != null || folder != null) {
+    androidx.activity.compose.BackHandler(enabled = searchOpen || drawer || menuFor != null || swipeOpen != null || folder != null || selecting) {
         when {
             searchOpen -> SearchState.close()
             menuFor != null -> menuFor = null
+            bulkMenu -> bulkMenu = false
+            selecting -> endSelect()
             drawer -> drawer = false
             swipeOpen != null -> swipeOpen = null
             else -> folder = null
@@ -204,6 +215,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         else t("{0} · {1} nepročitano", tabAcc.email, unreadOf(tabAcc.id))
     folder?.let { (a, f) -> if (f != "inbox") { title = t("Folder: {0}", FOLDERS.find { it.first == f }?.second ?: f); subtitle = accById[a]?.email ?: "" } }
     var subColor: Color? = null
+    if (selecting) { title = t("Označeno: {0}", selected.size); subtitle = t("Dodirni mailove za označavanje") }
 
     // Povuci i drži 2 s
     var pull by remember { mutableFloatStateOf(0f) }
@@ -270,7 +282,9 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                 },
                 end = {
                     IconBtn(Icons.Outlined.Search, t("Pretraži mailove")) { searchOpen = true }
-                    IconBtn(Icons.Outlined.Menu, t("Mape i računi")) { drawer = true }
+                    // Kockica s kvačicom: označavanje više mailova; tada postaje izbornik radnji za označene.
+                    if (selecting) IconBtn(Icons.Outlined.Menu, t("Radnje za označene")) { bulkMenu = true }
+                    else IconBtn(Icons.Outlined.LibraryAddCheck, t("Označi više mailova")) { swipeOpen = null; selecting = true }
                 }
             )
 
@@ -346,10 +360,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                     Text(t("Prikvačeno"), color = wm.dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 pinned.forEach { c ->
-                                    MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id,
+                                    MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id, selecting = selecting, selected = c.id in selected,
                                         onSwipe = { open -> swipeOpen = if (open) c.id else null },
-                                        onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
-                                        onLong = { swipeOpen = null; menuFor = c.id },
+                                        onOpen = { if (selecting) toggleSel(c.id) else if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
+                                        onLong = { if (selecting) toggleSel(c.id) else { swipeOpen = null; menuFor = c.id } },
                                         onDelete = { undo = deleteUndo(store, c.id); swipeOpen = null },
                                         onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
                                         onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
@@ -401,9 +415,10 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                     itemsIndexed(list, key = { _, it -> it.id }) { i, c ->
                                         MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id, faded = key == "read",
                                             roundTop = key == "read" && i == 0, roundBottom = key == "read" && i == list.lastIndex,
+                                            selecting = selecting, selected = c.id in selected,
                                             onSwipe = { open -> swipeOpen = if (open) c.id else null },
-                                            onOpen = { if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
-                                            onLong = { swipeOpen = null; menuFor = c.id },
+                                            onOpen = { if (selecting) toggleSel(c.id) else if (swipeOpen != null) swipeOpen = null else { store.markRead(c.id); push(Screen.Thread(c.id)) } },
+                                            onLong = { if (selecting) toggleSel(c.id) else { swipeOpen = null; menuFor = c.id } },
                                             onDelete = { undo = deleteUndo(store, c.id); swipeOpen = null },
                                             onUnpin = { store.updateConv(c.id) { it.copy(pinned = false) } },
                                             onUnmute = { store.updateConv(c.id) { it.copy(muted = false) } })
@@ -515,11 +530,25 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
         AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color(0x6B000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { drawer = false })
         }
-        AnimatedVisibility(drawer, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }, modifier = Modifier.align(Alignment.CenterEnd)) {
+        // Ručka na rubu: dodir ili povlačenje prema sredini otvara izbornik.
+        val leftSide = state.settings.drawerSide == "left"
+        if (accounts.isNotEmpty() && !selecting) AnimatedVisibility(!drawer, enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.align(if (leftSide) Alignment.CenterStart else Alignment.CenterEnd)) {
+            DrawerHandle(leftSide) { drawer = true }
+        }
+        AnimatedVisibility(drawer, enter = slideInHorizontally { if (leftSide) -it else it }, exit = slideOutHorizontally { if (leftSide) -it else it },
+            modifier = Modifier.align(if (leftSide) Alignment.CenterStart else Alignment.CenterEnd)) {
             FolderDrawer(store, accounts, tab, folder,
                 onPick = { a, f -> folder = if (f == "inbox" && tab != null) null else a to f; drawer = false },
                 onSettings = { drawer = false; push(Screen.Settings) },
                 onClose = { drawer = false })
+        }
+
+        // Radnje za više označenih mailova
+        if (bulkMenu) WmSheet(onDismiss = { bulkMenu = false }) { close ->
+            BulkMenu(selected.toList(), store, onClearAll = { close { endSelect() } }) { undoAct ->
+                close { undo = undoAct; endSelect() }
+            }
         }
 
         // Izbornik na dugi pritisak
@@ -539,6 +568,28 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                         }
                     })
             }
+        }
+    }
+}
+
+@Composable
+private fun DrawerHandle(left: Boolean, onOpen: () -> Unit) {
+    val wm = LocalWm.current
+    val density = LocalDensity.current
+    var drag by remember { mutableFloatStateOf(0f) }
+    val shape = if (left) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp) else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+    Box(Modifier.width(30.dp).height(96.dp)
+        .pointerInput(left) {
+            detectHorizontalDragGestures(onDragStart = { drag = 0f }, onDragEnd = { drag = 0f }) { ch, amount ->
+                ch.consume(); drag += if (left) amount else -amount
+                if (drag > with(density) { 24.dp.toPx() }) { drag = 0f; onOpen() }
+            }
+        }
+        .clickable(onClickLabel = t("Mape i računi"), role = Role.Button, onClick = onOpen),
+        contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd) {
+        Box(Modifier.width(16.dp).height(72.dp).clip(shape).background(wm.accentFill.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+            Icon(if (left) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft, t("Mape i računi"),
+                tint = Color.White, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -566,6 +617,7 @@ private fun EmptyAccounts(onAdd: () -> Unit) {
 @Composable
 private fun MailRow(
     c: Conversation, acc: Account?, showAcct: Boolean, look: com.egredzija.wemail.data.ListLook, swiped: Boolean, faded: Boolean = false, roundTop: Boolean = false, roundBottom: Boolean = false,
+    selecting: Boolean = false, selected: Boolean = false,
     onSwipe: (Boolean) -> Unit, onOpen: () -> Unit, onLong: () -> Unit, onDelete: () -> Unit, onUnpin: () -> Unit, onUnmute: () -> Unit
 ) {
     val wm = LocalWm.current
@@ -615,7 +667,9 @@ private fun MailRow(
                         drawRect(lineColor, topLeft = Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
                     }
                 )
-                .pointerInput(c.id) {
+                .then(if (selected) Modifier.border(2.dp, wm.accentFill, shape) else Modifier)
+                .pointerInput(c.id, selecting) {
+                    if (selecting) return@pointerInput
                     detectHorizontalDragGestures(
                         onDragEnd = { scope.launch { val open = offset.value < -trashPx / 2; onSwipe(open); offset.animateTo(if (open) -trashPx else 0f) } },
                         onDragCancel = { scope.launch { offset.animateTo(if (swiped) -trashPx else 0f) } }
@@ -628,7 +682,13 @@ private fun MailRow(
         ) {
             val ts = when (look.textSize) { "small" -> 0.9f; "large" -> 1.15f; "xlarge" -> 1.3f; else -> 1f }
             Row(Modifier.fillMaxWidth().alpha(if (faded) 0.72f else 1f).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                when (look.iconShape) {
+                if (selecting) Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+                    // Kvadratić za označavanje umjesto kruga s inicijalom.
+                    Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(if (selected) wm.accentFill else Color.Transparent)
+                        .border(2.dp, if (selected) wm.accentFill else wm.dim, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                        if (selected) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                } else when (look.iconShape) {
                     "none" -> Text(sender.name.take(1), color = wm.text(Color(sender.color)), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
                         modifier = Modifier.width(22.dp))
                     "square" -> Avatar(sender.name, Color(sender.color), iconSize, RoundedCornerShape(iconSize * 0.22f))

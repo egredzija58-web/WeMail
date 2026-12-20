@@ -1,5 +1,11 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.automirrored.outlined.ReplyAll
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.SwapVert
 import com.egredzija.wemail.i18n.t
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -138,15 +144,23 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             else -> com.egredzija.wemail.mail.MailSync.openAttachment(ctx, store, conv.accountId, a)
         }
     }
-    var draft by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
-    LaunchedEffect(Outbox.restoreDraft) {
-        Outbox.restoreDraft?.let { (cid, text) -> if (cid == convId) { draft = text; Outbox.restoreDraft = null } }
+    var orderMenu by remember { mutableStateOf(false) }
+    val newestFirst = state.settings.newestFirst
+    // Odgovor se uvijek piše na ekranu za pisanje (privici, uređivanje teksta).
+    fun replyTo(emails: List<String>) = push(Screen.Compose(conv.accountId, emails.joinToString(", "), "Re: " + conv.subject, replyConv = conv.id))
+    fun replyAll() {
+        val me = acc?.email?.lowercase()
+        val lastIn = conv.messages.lastOrNull { !it.mine }
+        val list = (listOfNotNull(lastIn?.from?.email) + conv.messages.flatMap { m -> m.to + (if (!m.mine) listOf(m.from.email) else emptyList()) })
+            .map { it.trim() }.filter { it.contains("@") && it.lowercase() != me }.distinctBy { it.lowercase() }
+        replyTo(list)
     }
     // Natrag (tipka ili gesta s ruba) zatvara korak po korak: prilog, pitanje, cijeli mail, pa tek onda razgovor.
-    androidx.activity.compose.BackHandler(enabled = menu || realView != null || viewer != null || askFor != null || single != null) {
+    androidx.activity.compose.BackHandler(enabled = orderMenu || menu || realView != null || viewer != null || askFor != null || single != null) {
         when {
             realView != null -> realView = null
+            orderMenu -> orderMenu = false
             menu -> menu = false
             viewer != null -> viewer = null
             askFor != null -> askFor = null
@@ -158,7 +172,10 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         Column(Modifier.fillMaxSize().imePadding()) {
             HeaderBar(conv.subject, t("{0} poruka · {1}", conv.messages.size, acc?.name ?: ""),
                 start = { IconBtn(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag"), onClick = back) },
-                end = { IconBtn(Icons.Outlined.Menu, t("Izbornik razgovora")) { menu = true } })
+                end = {
+                    IconBtn(Icons.Outlined.SwapVert, t("Redoslijed mailova")) { orderMenu = true }
+                    IconBtn(Icons.Outlined.Menu, t("Izbornik razgovora")) { menu = true }
+                })
             // Poruke = stranica 0, Cijeli mailovi = stranica 1; povlačenje lijevo-desno mijenja prikaz.
             val pager = rememberPagerState(initialPage = if (chat) 0 else 1) { 2 }
             val pagerScope = rememberCoroutineScope()
@@ -176,7 +193,10 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "who") { Participants(conv, acc?.email) { p -> askFor = p } }
-                itemsIndexed(conv.messages, key = { _, m -> m.id }) { i, m ->
+                // Najnoviji gore (zadano) ili dolje; indeks i ostaje indeks u razgovoru.
+                val order = conv.messages.indices.let { if (newestFirst) it.reversed() else it.toList() }
+                items(order, key = { conv.messages[it].id }) { i ->
+                    val m = conv.messages[i]
                     val retry = { Outbox.retry(store, ctx, conv.id, m.id) }
                     if (isChat) Bubble(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> openAtt(i, a) })
                     else FullCard(m, onName = { if (!m.mine) askFor = m.from }, onOpen = { if (m.status == "failed") retry() else openSingle(i) }, onAtt = { a -> openAtt(i, a) },
@@ -189,24 +209,17 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
             }
             }
             Row(Modifier.fillMaxWidth().background(wm.header).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(mix(wm.header, wm.fg, 0.08f)).padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.CenterStart) {
-                    if (draft.isEmpty()) Text(t("Odgovori svima…"), color = wm.dim, fontSize = 15.sp)
-                    BasicTextField(draft, { draft = it }, textStyle = TextStyle(color = wm.fg, fontSize = 15.sp), cursorBrush = SolidColor(wm.accentText),
-                        modifier = Modifier.fillMaxWidth())
+                Row(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(mix(wm.header, wm.fg, 0.08f))
+                    .clickable(onClickLabel = t("Odgovori svima")) { replyAll() }.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Outlined.ReplyAll, null, tint = wm.dim, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(t("Odgovori svima…"), color = wm.dim, fontSize = 15.sp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(44.dp).clip(CircleShape).background(if (draft.isBlank()) mix(wm.header, wm.fg, 0.12f) else wm.accentFill)
-                    .clickable(enabled = draft.isNotBlank(), onClickLabel = t("Pošalji odgovor svima")) {
-                        val text = draft.trim()
-                        store.reply(conv.id, text)?.let { mid ->
-                            Outbox.send(store, ctx, Outbox.Item(conv.id, mid, conv.accountId, acc?.name ?: "",
-                                conv.participants.filter { it.email != acc?.email }.joinToString(", ") { it.name }, conv.subject, text, newConv = false))
-                        }
-                        draft = ""
-                    },
+                Box(Modifier.size(44.dp).clip(CircleShape).background(wm.accentFill).clickable(onClickLabel = t("Odgovori svima")) { replyAll() },
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Outlined.Send, t("Pošalji"), tint = if (draft.isBlank()) wm.dim else Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Edit, t("Odgovori svima"), tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -214,7 +227,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
         single?.let { idx -> conv.messages.getOrNull(idx)?.let { m ->
             androidx.compose.runtime.key(idx) {
             SingleMail(conv, m, idx, web = state.settings.mailWeb, onToggleWeb = { store.settings { it.copy(mailWeb = !it.mailWeb) } }, loadInline = { a -> com.egredzija.wemail.mail.MailSync.attachmentFile(ctx, store, conv.accountId, a) }, onBack = { closeSingle() }, onQuote = quotedIndex(conv, idx)?.let { t -> { jumpTo(t) } }, onMenu = { menu = true }, onName = { if (!m.mine) askFor = m.from }, onAtt = { a -> openAtt(idx, a) },
-                onReply = { push(Screen.Compose(conv.accountId, m.from.email, "Re: " + conv.subject)) },
+                onReply = { if (m.mine) replyAll() else replyTo(listOf(m.from.email)) },
                 onForward = { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, m.body)) })
             }
         } }
@@ -251,7 +264,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                 },
                 extra = {
                     if (!shownMsg.mine) MenuItem(Icons.AutoMirrored.Outlined.Reply, t("Odgovori: {0}", shownMsg.from.name), wm.fg) {
-                        close { push(Screen.Compose(conv.accountId, shownMsg.from.email, "Re: " + conv.subject)) }
+                        close { replyTo(listOf(shownMsg.from.email)) }
                     }
                     MenuItem(Icons.AutoMirrored.Outlined.Forward, t("Proslijedi"), wm.fg) {
                         close { push(Screen.Compose(conv.accountId, "", "Fwd: " + conv.subject, shownMsg.body)) }
@@ -262,6 +275,17 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                         close { if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, t("Tekst je kopiran"), Toast.LENGTH_SHORT).show() }
                     }
                 })
+            }
+        }
+
+        if (orderMenu) WmSheet(onDismiss = { orderMenu = false }) { close ->
+            Text(t("Redoslijed mailova u razgovoru"), color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(12.dp))
+            Text(t("Vrijedi za sve razgovore."), color = wm.dim, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
+            MenuItem(Icons.Outlined.ArrowUpward, t("Najnoviji gore") + if (newestFirst) " ✓" else "", if (newestFirst) wm.accentText else wm.fg) {
+                store.settings { it.copy(newestFirst = true) }; close {}
+            }
+            MenuItem(Icons.Outlined.ArrowDownward, t("Najnoviji dolje") + if (!newestFirst) " ✓" else "", if (!newestFirst) wm.accentText else wm.fg) {
+                store.settings { it.copy(newestFirst = false) }; close {}
             }
         }
 
@@ -276,7 +300,7 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
                     PillButton(t("Novi razgovor samo s ovom osobom"), modifier = Modifier.fillMaxWidth()) {
                         close { push(Screen.Compose(conv.accountId, p.email, conv.subject)) }
                     }
-                    PillButton(t("Odgovori svima u razgovoru"), primary = false, modifier = Modifier.fillMaxWidth()) { close {} }
+                    PillButton(t("Odgovori svima u razgovoru"), primary = false, modifier = Modifier.fillMaxWidth()) { close { replyAll() } }
                     Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).clickable { close {} }, contentAlignment = Alignment.Center) {
                         Text(t("Odustani"), color = wm.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }

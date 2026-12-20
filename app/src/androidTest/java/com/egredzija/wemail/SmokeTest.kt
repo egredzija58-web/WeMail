@@ -232,6 +232,28 @@ class SmokeTest {
         reset()
     }
 
+    @Test fun t8_multiSelect() {
+        reset(); seed()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
+            waitText("Sastanak u ponedjeljak")
+            compose.onNodeWithContentDescription("Označi više mailova").performClick()
+            compose.mainClock.advanceTimeBy(400)
+            compose.onNodeWithText("Sastanak u ponedjeljak").performClick()
+            compose.mainClock.advanceTimeBy(400)
+            waitText("Označeno: 1")
+            shot("18_oznacavanje")
+            compose.onNodeWithContentDescription("Radnje za označene").performClick()
+            compose.mainClock.advanceTimeBy(800)
+            waitText("Odznači sve")
+            shot("19_radnje")
+            compose.onNodeWithText("Odznači sve").performClick()
+            compose.mainClock.advanceTimeBy(800)
+            waitText("Svi mailovi")
+        }
+        reset()
+    }
+
     @Test fun t3_gmailParse() {
         fun b64(s: String) = Base64.encodeToString(s.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP)
         fun hdr(vararg p: Pair<String, String>) = JSONArray().apply { p.forEach { put(JSONObject().put("name", it.first).put("value", it.second)) } }

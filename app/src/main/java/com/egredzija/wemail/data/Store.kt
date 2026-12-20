@@ -158,12 +158,13 @@ class Store(context: Context) {
     }
 
     /** Vraća id nove poruke (status „sending”). */
-    fun reply(convId: String, text: String): String? {
+    fun reply(convId: String, text: String, html: String = "", atts: List<Attachment> = emptyList(), to: List<String>? = null): String? {
         val conv = value.conversations.find { it.id == convId } ?: return null
         val acc = value.accounts.find { it.id == conv.accountId } ?: return null
         val me = Person("Ja", acc.email, 0xFF3584E4)
         val others = conv.participants.filter { it.email != acc.email }.map { it.name }
-        val msg = Message(UUID.randomUUID().toString(), me, true, others, System.currentTimeMillis(), text, status = "sending")
+        // to = izričiti primatelji (adrese) iz ekrana za pisanje; inače odgovor svima.
+        val msg = Message(UUID.randomUUID().toString(), me, true, to ?: others, System.currentTimeMillis(), text, status = "sending", html = html, attachments = atts)
         update { s ->
             val updated = conv.copy(messages = conv.messages + msg, unread = false)
             s.copy(conversations = listOf(updated) + s.conversations.filter { it.id != convId })
@@ -277,7 +278,7 @@ class Store(context: Context) {
         .put("lStyle", s.list.style).put("lGap", s.list.gap).put("lDiv", s.list.divider).put("lIcon", s.list.iconSize).put("lShape", s.list.iconShape).put("lText", s.list.textSize)
         .put("syncOnLaunch", s.syncOnLaunch).put("syncMinutes", s.syncMinutes)
         .put("night", s.nightEnabled).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo).put("allTab", s.allTabName)
-        .put("threadView", s.threadView).put("lang", s.lang).put("autoUpdate", s.autoUpdate).put("sort", s.sort).put("mailWeb", s.mailWeb).put("batteryAsked", s.batteryAsked)
+        .put("threadView", s.threadView).put("lang", s.lang).put("autoUpdate", s.autoUpdate).put("sort", s.sort).put("mailWeb", s.mailWeb).put("batteryAsked", s.batteryAsked).put("newestFirst", s.newestFirst).put("drawerSide", s.drawerSide)
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
     private fun decSettings(o: JSONObject) = Settings(
@@ -294,6 +295,8 @@ class Store(context: Context) {
         sort = o.optString("sort", "time"),
         mailWeb = o.optBoolean("mailWeb", true),
         batteryAsked = o.optBoolean("batteryAsked", false),
+        newestFirst = o.optBoolean("newestFirst", true),
+        drawerSide = o.optString("drawerSide", "right"),
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
     )
 }

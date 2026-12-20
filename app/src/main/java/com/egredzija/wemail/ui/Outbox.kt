@@ -113,7 +113,7 @@ object Outbox {
         jobs.remove(it.msgId)?.cancel()
         store.removeMsg(it.convId, it.msgId)
         if (it.newConv) reopen = Screen.Compose(it.accountId, it.to, it.subject, it.body)
-        else restoreDraft = it.convId to it.body
+        else reopen = Screen.Compose(it.accountId, it.to, it.subject, it.body, replyConv = it.convId)
         current = null
     }
 

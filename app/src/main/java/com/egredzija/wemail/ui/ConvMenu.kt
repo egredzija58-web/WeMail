@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.outlined.Deselect
 import com.egredzija.wemail.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -249,5 +250,79 @@ fun MenuItem(icon: ImageVector, text: String, color: Color, enabled: Boolean = t
         Spacer(Modifier.width(14.dp))
         Text(text, color = color, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (more) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = wm.dim, modifier = Modifier.size(20.dp))
+    }
+}
+
+/**
+ * Izbornik za više označenih mailova (iste radnje kao na dugi pritisak), s prvom stavkom „Odznači sve”.
+ * [onDone] dobije Undo (ili null) kad je radnja gotova.
+ */
+@Composable
+fun BulkMenu(ids: List<String>, store: Store, onClearAll: () -> Unit, onDone: (Undo?) -> Unit) {
+    val wm = LocalWm.current
+    var page by remember { mutableStateOf("main") }
+    val convs = store.value.conversations.filter { it.id in ids }
+    val menuBg = sheetBg(wm)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        if (page == "folders") {
+            SubHeader(t("Premjesti u mapu"), t("Označeno: {0}", convs.size)) { page = "main" }
+            Divider()
+            FOLDERS.filter { it.first in MOVE_TARGETS }.forEach { (id, name, icon) ->
+                MenuItem(icon, name, wm.fg) {
+                    val from = convs.associate { it.id to it.folder }
+                    convs.forEach { store.moveConv(it.id, id) }
+                    onDone(Undo(t("Premješteno: {0}", name)) { from.forEach { (cid, f) -> store.moveConv(cid, f) } })
+                }
+            }
+            return@Column
+        }
+        Column(Modifier.padding(12.dp)) {
+            Text(t("Označeno: {0}", convs.size), color = wm.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+        Divider()
+        MenuItem(Icons.Outlined.Deselect, t("Odznači sve"), wm.fg, onClick = onClearAll)
+        if (convs.isEmpty()) return@Column
+        MenuItem(Icons.Outlined.MarkEmailRead, t("Označi kao pročitano"), wm.fg) { convs.forEach { store.setUnread(it.id, false) }; onDone(null) }
+        MenuItem(Icons.Outlined.MarkEmailUnread, t("Označi kao nepročitano"), wm.fg) { convs.forEach { store.setUnread(it.id, true) }; onDone(null) }
+        if (convs.all { it.folder == "inbox" }) {
+            val allPinned = convs.all { it.pinned }
+            MenuItem(Icons.Outlined.PushPin, if (allPinned) t("Otkvači s vrha") else t("Prikvači na vrh"), wm.fg) {
+                convs.forEach { c -> store.updateConv(c.id) { it.copy(pinned = !allPinned) } }; onDone(null)
+            }
+        }
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.WaterDrop, null, tint = wm.fg, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(14.dp))
+                Text(t("Boja sjenčanja"), color = wm.fg, fontSize = 15.sp)
+            }
+            Spacer(Modifier.size(8.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 34.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                SHADES.forEach { (col, name) ->
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape)
+                            .background(col?.let { mix(menuBg, Color(it), if (wm.dark) 0.5f else 0.4f) } ?: menuBg)
+                            .border(2.dp, wm.border, CircleShape)
+                            .clickable(onClickLabel = name, role = Role.RadioButton) { convs.forEach { c -> store.updateConv(c.id) { it.copy(shade = col) } }; onDone(null) },
+                        contentAlignment = Alignment.Center
+                    ) { if (col == null) Icon(Icons.Outlined.Block, name, tint = wm.dim, modifier = Modifier.size(16.dp)) }
+                }
+            }
+        }
+        val allMuted = convs.all { it.muted }
+        MenuItem(if (allMuted) Icons.Outlined.NotificationsNone else Icons.Outlined.NotificationsOff,
+            if (allMuted) t("Uključi obavijesti") else t("Utišaj razgovor (bez obavijesti)"), wm.fg) {
+            convs.forEach { c -> store.updateConv(c.id) { it.copy(muted = !allMuted) } }; onDone(null)
+        }
+        MenuItem(Icons.Outlined.Archive, t("Arhiviraj"), wm.fg) {
+            val from = convs.associate { it.id to it.folder }
+            convs.forEach { store.moveConv(it.id, "archive") }
+            onDone(Undo(t("Arhivirano: {0}", convs.size)) { from.forEach { (cid, f) -> store.moveConv(cid, f) } })
+        }
+        MenuItem(Icons.Outlined.DriveFileMove, t("Premjesti u mapu"), wm.fg, more = true) { page = "folders" }
+        MenuItem(Icons.Outlined.Delete, t("Obriši označene ({0})", convs.size), wm.error) {
+            val gone = convs.mapNotNull { store.deleteConv(it.id) }
+            onDone(Undo(t("Obrisano: {0}", gone.size)) { gone.forEach { store.restoreConv(it) } })
+        }
     }
 }
