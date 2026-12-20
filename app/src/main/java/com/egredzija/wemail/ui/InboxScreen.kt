@@ -361,7 +361,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
-                        bottomStart = if (atFirstEdge) 0.dp else 14.dp, bottomEnd = if (atLastEdge) 0.dp else 14.dp)).background(wm.view)) {
+                        bottomStart = 14.dp, bottomEnd = 14.dp)).background(wm.view)) {
                         if (pinned.isNotEmpty()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gapDp(look.gap))) {
                                 Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -424,7 +424,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                     }
                                     itemsIndexed(list, key = { _, it -> it.id }) { i, c ->
                                         MailRow(c, accById[c.accountId], tab == null, look, swipeOpen == c.id, faded = key == "read",
-                                            roundTop = key == "read" && i == 0, roundBottom = key == "read" && i == list.lastIndex,
+                                            roundTop = false, roundBottom = key == "read" && i == list.lastIndex,
                                             selecting = selecting, selected = c.id in selected,
                                             onSwipe = { open -> swipeOpen = if (open) c.id else null },
                                             onOpen = { if (selecting) toggleSel(c.id) else if (swipeOpen != null) swipeOpen = null else openConv(c) },
