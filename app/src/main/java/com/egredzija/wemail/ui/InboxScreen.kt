@@ -1,5 +1,6 @@
 package com.egredzija.wemail.ui
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.zIndex
 import androidx.compose.animation.slideOutVertically
@@ -379,10 +380,16 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                         // Odjeljci na vrhu liste: Inbox, Prikvačeno, Obavijesti; svaki se može sakriti (podigne se iza trake).
                         val mainView = folder == null
                         val st = state.settings
+                        // Uskličnik: u sakrivenom odjeljku je od sakrivanja stiglo nešto novo.
+                        fun newSince(list: List<Conversation>, at: Long) = list.any { c -> c.messages.any { !it.mine && it.time > at } }
+                        val inboxRest = shown.filter { !it.pinned }
                         if (mainView) SectionBar(st.showInbox, st.showPinned, st.showBulk, pinned.isNotEmpty(), bulkList.isNotEmpty(),
-                            onInbox = { store.settings { it.copy(showInbox = !it.showInbox) } },
-                            onPinned = { store.settings { it.copy(showPinned = !it.showPinned) } },
-                            onBulk = { store.settings { it.copy(showBulk = !it.showBulk) } })
+                            alertInbox = !st.showInbox && newSince(inboxRest, st.inboxHiddenAt),
+                            alertPinned = !st.showPinned && newSince(pinned, st.pinnedHiddenAt),
+                            alertBulk = !st.showBulk && newSince(bulkList, st.bulkHiddenAt),
+                            onInbox = { store.settings { it.copy(showInbox = !it.showInbox, inboxHiddenAt = System.currentTimeMillis()) } },
+                            onPinned = { store.settings { it.copy(showPinned = !it.showPinned, pinnedHiddenAt = System.currentTimeMillis()) } },
+                            onBulk = { store.settings { it.copy(showBulk = !it.showBulk, bulkHiddenAt = System.currentTimeMillis()) } })
                         AnimatedVisibility(!mainView || st.showPinned, enter = expandVertically(expandFrom = Alignment.Top) + slideInVertically { -it },
                             exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { -it }) {
                         Column {
@@ -466,6 +473,11 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
                                             Text(if (key == "new") t("Nepročitani · {0}", list.size) else t("Pročitani · {0}", list.size),
                                                 color = fit(tint, mix(segBg, tint, 0.16f), wm.fg), fontWeight = FontWeight.Bold, fontSize = 13.sp,
                                                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(segBg, tint, 0.16f)).padding(horizontal = 12.dp, vertical = 3.dp))
+                                            // U mapi: strelica natrag lijevo u traci.
+                                            if (folder != null) Box(Modifier.align(Alignment.CenterStart).padding(start = 6.dp).size(30.dp).clip(CircleShape)
+                                                .background(mix(segBg, tint, 0.16f)).clickable(onClickLabel = t("Natrag")) { folder = null }, contentAlignment = Alignment.Center) {
+                                                Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Natrag"), tint = fit(tint, mix(segBg, tint, 0.16f), wm.fg), modifier = Modifier.size(18.dp))
+                                            }
                                         }
                                     }
                                     itemsIndexed(list, key = { _, it -> it.id }) { i, c ->
@@ -710,22 +722,26 @@ private fun it_acc(c: Conversation, folder: Pair<String, String>?) = folder == n
 /** Traka s odjeljcima: dodir sakrije ili prikaže odjeljak (strelica pokazuje stanje). */
 @Composable
 private fun SectionBar(inbox: Boolean, pinned: Boolean, bulk: Boolean, hasPinned: Boolean, hasBulk: Boolean,
+                       alertInbox: Boolean, alertPinned: Boolean, alertBulk: Boolean,
                        onInbox: () -> Unit, onPinned: () -> Unit, onBulk: () -> Unit) {
     val wm = LocalWm.current
     @Composable
-    fun Seg(label: String, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    fun Seg(label: String, on: Boolean, enabled: Boolean, alert: Boolean, modifier: Modifier, onClick: () -> Unit) {
         Row(modifier.clip(RoundedCornerShape(10.dp)).background(if (on && enabled) mix(wm.view, wm.fg, 0.08f) else Color.Transparent)
             .clickable(enabled = enabled, role = Role.Switch, onClickLabel = label, onClick = onClick).padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = if (!enabled) wm.dim.copy(alpha = 0.5f) else if (on) wm.fg else wm.dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Icon(if (on) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null,
                 tint = if (!enabled) wm.dim.copy(alpha = 0.5f) else if (on) wm.accentText else wm.dim, modifier = Modifier.size(18.dp))
+            if (alert) Box(Modifier.padding(start = 2.dp).size(16.dp).clip(CircleShape).background(Color(0xFFE95420)), contentAlignment = Alignment.Center) {
+                Text("!", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 11.sp)
+            }
         }
     }
     Row(Modifier.fillMaxWidth().zIndex(1f).background(wm.view).padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Seg(t("Inbox"), inbox, true, Modifier.weight(1f), onInbox)
-        Seg(t("Prikvačeno"), pinned, hasPinned, Modifier.weight(1f), onPinned)
-        Seg(t("Obavijesti"), bulk, hasBulk, Modifier.weight(1f), onBulk)
+        Seg(t("Inbox"), inbox, true, alertInbox, Modifier.weight(1f), onInbox)
+        Seg(t("Prikvačeno"), pinned, hasPinned || !pinned, alertPinned, Modifier.weight(1f), onPinned)
+        Seg(t("Obavijesti"), bulk, hasBulk || !bulk, alertBulk, Modifier.weight(1f), onBulk)
     }
     Divider()
 }

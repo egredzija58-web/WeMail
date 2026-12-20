@@ -337,6 +337,7 @@ class Store(context: Context) {
         .put("threadView", s.threadView).put("lang", s.lang).put("autoUpdate", s.autoUpdate).put("sort", s.sort).put("mailWeb", s.mailWeb).put("batteryAsked", s.batteryAsked).put("newestFirst", s.newestFirst).put("drawerSide", s.drawerSide)
         .put("instant", s.instant).put("groupBulk", s.groupBulk)
         .put("showInbox", s.showInbox).put("showPinned", s.showPinned).put("showBulk", s.showBulk)
+        .put("inboxAt", s.inboxHiddenAt).put("pinnedAt", s.pinnedHiddenAt).put("bulkAt", s.bulkHiddenAt)
         .put("rules", JSONArray().apply { s.rules.forEach { r -> put(JSONObject().put("id", r.id).put("f", r.field).put("t", r.text).put("a", r.action).put("on", r.on).apply { r.shade?.let { put("sh", it) } }) } })
         .put("blocked", JSONArray().apply { s.blocked.forEach { put(JSONObject().put("e", it.email).put("n", it.name).put("t", it.time)) } })
 
@@ -359,6 +360,7 @@ class Store(context: Context) {
         instant = o.optBoolean("instant", true),
         groupBulk = o.optBoolean("groupBulk", true),
         showInbox = o.optBoolean("showInbox", true), showPinned = o.optBoolean("showPinned", true), showBulk = o.optBoolean("showBulk", true),
+        inboxHiddenAt = o.optLong("inboxAt"), pinnedHiddenAt = o.optLong("pinnedAt"), bulkHiddenAt = o.optLong("bulkAt"),
         rules = o.optJSONArray("rules").objs().map { Rule(it.getString("id"), it.optString("f", "from"), it.optString("t"), it.optString("a", "archive"),
             if (it.has("sh")) it.getLong("sh") else null, it.optBoolean("on", true)) },
         blocked = o.optJSONArray("blocked").objs().map { Blocked(it.getString("e"), it.optString("n"), it.optLong("t")) }
