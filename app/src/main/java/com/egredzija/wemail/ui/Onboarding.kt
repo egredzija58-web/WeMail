@@ -158,8 +158,7 @@ private fun Finger(dx: Dp = 0.dp, dy: Dp = 0.dp, modifier: Modifier = Modifier) 
         modifier = modifier.offset(x = dx * p, y = dy * p).size(34.dp))
 }
 
-private val GREEN = Color(0xFF2EC27E)
-private val ORANGE = Color(0xFFE95420)
+private val OB_GREEN = Color(0xFF2EC27E)
 
 @Composable
 private fun Mascot() {
@@ -184,7 +183,7 @@ private fun Mascot() {
 @Composable
 private fun ListArt() = Phone {
     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(LocalWm.current.view)) {
-        Band(t("Nepročitani · 2"), GREEN); MockRow(Color(0xFF3584E4)); MockRow(Color(0xFF9141AC))
+        Band(t("Nepročitani · 2"), OB_GREEN); MockRow(Color(0xFF3584E4)); MockRow(Color(0xFF9141AC))
         Band(t("Pročitani · 3"), ORANGE); MockRow(Color(0xFF2190A4), true); MockRow(Color(0xFFC88800), true); MockRow(Color(0xFF3A944A), true)
     }
 }
@@ -247,7 +246,7 @@ private fun ChatArt() {
                 Spacer(Modifier.width(6.dp)); Text("Ana", color = Color(0xFFB57EDC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.padding(start = 14.dp).clip(RoundedCornerShape(12.dp)).background(wm.card).padding(10.dp)) { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Bar(110.dp, wm.fg.copy(alpha = .7f)); Bar(80.dp, wm.fg.copy(alpha = .7f)) } }
-            Text(t("Poslano"), color = GREEN, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.End))
+            Text(t("Poslano"), color = OB_GREEN, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.End))
             Box(Modifier.align(Alignment.End).clip(RoundedCornerShape(12.dp)).background(mix(wm.card, ORANGE, 0.3f)).padding(10.dp)) { Bar(90.dp, wm.fg.copy(alpha = .7f)) }
         }
         Finger(modifier = Modifier.align(Alignment.CenterStart).offset(x = 44.dp, y = (-6).dp))
@@ -290,9 +289,9 @@ private fun SyncArt() {
     Phone {
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(wm.view)) {
             Box(Modifier.fillMaxWidth().height((40 * pull).dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Refresh, null, tint = GREEN, modifier = Modifier.size(22.dp).rotate(360f * pull))
+                Icon(Icons.Outlined.Refresh, null, tint = OB_GREEN, modifier = Modifier.size(22.dp).rotate(360f * pull))
             }
-            Band(t("Nepročitani · 1"), GREEN); MockRow(Color(0xFF3584E4)); Band(t("Pročitani · 4"), ORANGE); MockRow(Color(0xFF9141AC), true); MockRow(Color(0xFF2190A4), true)
+            Band(t("Nepročitani · 1"), OB_GREEN); MockRow(Color(0xFF3584E4)); Band(t("Pročitani · 4"), ORANGE); MockRow(Color(0xFF9141AC), true); MockRow(Color(0xFF2190A4), true)
         }
         Column(Modifier.align(Alignment.BottomEnd), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
             Box(Modifier.size(44.dp, 28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF26A269)), contentAlignment = Alignment.Center) { Text("↑✉", color = Color.White, fontSize = 11.sp) }
