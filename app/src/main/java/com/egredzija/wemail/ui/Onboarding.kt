@@ -95,7 +95,7 @@ fun Onboarding(store: Store) {
                 }
             }
             val last = pager.currentPage == slides.lastIndex
-            PillButton(if (last) t("Kreni!") else t("Dalje"), modifier = Modifier.width(130.dp)) {
+            PillButton(if (last) t("Započni") else t("Dalje"), modifier = Modifier.width(130.dp)) {
                 if (last) done() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
             }
         }
@@ -106,14 +106,14 @@ private class Slide(val title: String, val text: String, val art: @Composable ()
 
 @Composable
 private fun slides(): List<Slide> = listOf(
-    Slide(t("Bok! Ja sam WeMail"), t("Tvoj poštar koji ne kasni, ne laje na pse i sve mailove nosi u jednoj torbi: Gmail, Hotmail i ostale. Hajde da ti pokažem kuću!")) { Mascot() },
-    Slide(t("Novi gore, pročitani dolje"), t("Nepročitani mailovi sjede u zelenom vrtiću na vrhu. Kad ih pročitaš, presele se u narančastu sobu. Svi zajedno, a opet svatko na svom mjestu.")) { ListArt() },
-    Slide(t("Povuci, drži, označi"), t("Povuci mail ulijevo i pojavi se kantica za smeće. Drži prst na mailu i iskoči izbornik pun trikova. Kockica s kvačicom gore desno označava više mailova odjednom.")) { SwipeArt() },
-    Slide(t("Tajna ručka sa strane"), t("Ona narančasta ručka na rubu krije mape i račune. Dodirni je ili je povuci prema sredini, kao ladicu. U postavkama je možeš preseliti na drugu stranu.")) { HandleArt() },
-    Slide(t("Razgovor kao chat"), t("Mailovi se slažu kao poruke. Dodirni nečije ime i odgovaraš samo toj osobi. Povuci ulijevo za cijele mailove, a strelice gore biraju je li najnoviji gore ili dolje.")) { ChatArt() },
-    Slide(t("Pisanje bez stresa"), t("Upiši adresu i zarez i ona postane okrugli bombončić. Dok pišeš, adrese se skrivaju gore (strelicom ih vratiš). X te pita želiš li mail spremiti u Arhivu za poslije.")) { ComposeArt() },
-    Slide(t("Povuci dolje, skoči gore"), t("Povuci listu prema dolje i WeMail pogleda ima li novih mailova. Zelena tipka te katapultira na vrh, narančasta na pročitane.")) { SyncArt() },
-    Slide(t("Odjeljci i uskličnici"), t("Gore su Inbox, Prikvačeno i Obavijesti. Dodirni da se sakriju iza trake. Ako u sakrivenom nešto stigne, zasvijetli narančasti uskličnik. Sve je spremno, kreni!")) { SectionsArt() },
+    Slide(t("Dobro došli u WeMail"), t("Svi vaši računi e-pošte (Gmail, Outlook/Hotmail i ostali) na jednom mjestu. Kratki pregled osnovnih kretnji i funkcija aplikacije.")) { Mascot() },
+    Slide(t("Popis poruka"), t("Nepročitane poruke prikazuju se na vrhu, u zelenom odjeljku. Nakon čitanja premještaju se u narančasti odjeljak Pročitani.")) { ListArt() },
+    Slide(t("Brisanje, izbornik i označavanje"), t("Povlačenjem poruke ulijevo poruka se briše. Dugim pritiskom otvara se izbornik s dodatnim radnjama. Ikona kvačice u gornjem desnom kutu omogućuje označavanje više poruka odjednom.")) { SwipeArt() },
+    Slide(t("Bočni izbornik"), t("Ručica na rubu zaslona otvara izbornik s mapama i računima. Dodirnite je ili povucite prema sredini. U postavkama možete odabrati s koje se strane nalazi.")) { HandleArt() },
+    Slide(t("Prikaz razgovora"), t("Poruke razgovora prikazuju se redom. Dodirom na ime pošiljatelja odgovarate samo toj osobi. Povlačenjem ulijevo otvarate puni prikaz poruke, a strelicama na vrhu mijenjate redoslijed.")) { ChatArt() },
+    Slide(t("Pisanje poruke"), t("Ispravno upisana adresa prikazuje se kao oznaka primatelja. Tijekom pisanja polja s adresama se skrivaju, a strelicom ih ponovno prikazujete. Pri zatvaranju možete poruku spremiti u Arhivu.")) { ComposeArt() },
+    Slide(t("Sinkronizacija i navigacija"), t("Povlačenjem popisa prema dolje pokrećete provjeru novih poruka. Zelena tipka vodi na vrh popisa, a narančasta na pročitane poruke.")) { SyncArt() },
+    Slide(t("Odjeljci"), t("Odjeljke Inbox, Prikvačeno i Obavijesti možete sakriti dodirom na traku. Ako u sakriveni odjeljak stigne nova poruka, prikazuje se narančasti uskličnik.")) { SectionsArt() },
 )
 
 // ---------- Crteži (pojednostavljeno sučelje) ----------
@@ -165,17 +165,11 @@ private fun Mascot() {
     val wm = LocalWm.current
     val tr = rememberInfiniteTransition(label = "m")
     val bob by tr.animateFloat(-6f, 6f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b")
-    val wave by tr.animateFloat(-18f, 18f, infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse), label = "w")
     Box(Modifier.offset(y = bob.dp), contentAlignment = Alignment.Center) {
-        // Kuverta s licem
+        // Kuverta
         Box(Modifier.size(180.dp, 128.dp).clip(RoundedCornerShape(18.dp)).background(ORANGE)) {
             Box(Modifier.align(Alignment.TopCenter).offset(y = (-70).dp).size(130.dp).rotate(45f).background(mix(ORANGE, Color.White, 0.18f)))
-            Row(Modifier.align(Alignment.Center).offset(y = 10.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                repeat(2) { Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White)) { Box(Modifier.align(Alignment.Center).size(8.dp).clip(CircleShape).background(Color(0xFF241F31))) } }
-            }
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).size(40.dp, 14.dp).clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)).background(Color.White))
         }
-        Text("👋", fontSize = 40.sp, modifier = Modifier.offset(x = 108.dp, y = (-50).dp).rotate(wave))
         Text("WeMail", color = wm.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(y = 86.dp))
     }
 }
@@ -321,8 +315,8 @@ private fun SectionsArt() {
                 }
             }
             MockRow(Color(0xFFE62D42), bg = mix(wm.view, Color(0xFFE62D42), 0.2f))
-            Spacer(Modifier.height(20.dp))
-            Text("🎉", fontSize = 44.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            MockRow(Color(0xFF3584E4))
+            MockRow(Color(0xFF2190A4), true)
         }
     }
 }
