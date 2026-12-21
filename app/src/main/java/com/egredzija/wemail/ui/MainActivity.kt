@@ -129,8 +129,10 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
             }
         }
         LaunchedEffect(Unit) { if (store.value.settings.autoUpdate) Updater.check(onLaunch = true) }
-        if (!splash && stack.last() == Screen.Inbox) BatteryPrompt(store)
+        if (!splash && stack.last() == Screen.Inbox && store.value.settings.onboarded) BatteryPrompt(store)
         if (!splash) ActionDialogs(store) { push(it) }
+        // Uvod pri prvom pokretanju (preko svega).
+        if (!splash && !store.value.settings.onboarded) Onboarding(store)
         // Nova verzija na GitHubu.
         if (Updater.showBanner && Updater.available != null && !splash) {
             Box(Modifier.fillMaxSize().systemBarsPadding().padding(bottom = 146.dp), contentAlignment = Alignment.BottomCenter) { UpdateBanner() }

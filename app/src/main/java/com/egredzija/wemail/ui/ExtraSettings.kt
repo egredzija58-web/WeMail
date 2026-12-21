@@ -161,6 +161,12 @@ fun ExtraSettings(store: Store) {
         }
     }
 
+    // ---- Uvod ----
+    GroupTitle(t("Pomoć"))
+    BoxedList {
+        ActionRow(t("Pokaži uvod"), t("Slajdovi s osnovnim kretnjama u aplikaciji")) { store.settings { it.copy(onboarded = false) } }
+    }
+
     // ---- Sigurnosna kopija ----
     GroupTitle(t("Sigurnosna kopija"))
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->

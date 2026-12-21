@@ -62,7 +62,7 @@ class SmokeTest {
 
     private fun reset(lang: String = "hr") {
         app.store.update { it.copy(accounts = emptyList(), conversations = emptyList(),
-            settings = it.settings.copy(syncOnLaunch = false, syncMinutes = 0, lang = lang, blocked = emptyList())) }
+            settings = it.settings.copy(syncOnLaunch = false, syncMinutes = 0, lang = lang, blocked = emptyList(), onboarded = true)) }
     }
 
     private fun seed() {
@@ -250,6 +250,25 @@ class SmokeTest {
             compose.onNodeWithText("Odznači sve").performClick()
             compose.mainClock.advanceTimeBy(800)
             waitText("Svi mailovi")
+        }
+        reset()
+    }
+
+    @Test fun t9_onboarding() {
+        reset(); seed()
+        app.store.update { it.copy(settings = it.settings.copy(onboarded = false)) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
+            waitText("Bok! Ja sam WeMail")
+            shot("20_uvod_1")
+            for (i in 2..8) {
+                compose.onNodeWithText("Dalje").performClick()
+                compose.mainClock.advanceTimeBy(900); Thread.sleep(300)
+                shot("20_uvod_$i")
+            }
+            compose.onNodeWithText("Kreni!").performClick()
+            compose.mainClock.advanceTimeBy(600)
+            assertTrue(app.store.value.settings.onboarded)
         }
         reset()
     }

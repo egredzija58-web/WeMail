@@ -196,6 +196,8 @@ data class Settings(
     /** Odjeljci na vrhu liste: sakriveni ili prikazani. */
     val showInbox: Boolean = true, val showPinned: Boolean = true, val showBulk: Boolean = true,
     /** Kada je odjeljak sakriven (za uskličnik „stiglo je nešto novo”). */
+    /** Uvod (slajdovi) je već pogledan. */
+    val onboarded: Boolean = false,
     val inboxHiddenAt: Long = 0, val pinnedHiddenAt: Long = 0, val bulkHiddenAt: Long = 0,
     val rules: List<Rule> = emptyList()
 )
