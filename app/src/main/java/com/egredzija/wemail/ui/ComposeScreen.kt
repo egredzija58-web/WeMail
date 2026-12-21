@@ -119,7 +119,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     // Spremanje skice u Arhivu; stara skica (ako je mail otvoren iz nje) se zamijeni.
     fun saveDraft() {
         editor.html { html ->
-            val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+            val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().replace("\uFFFC", "").trim()
             args.draftId?.let { store.dropConv(it) }
             store.saveDraft(acc.id, to, if (replyConv != null) "Re: " + replyConv.subject.removePrefix("Re: ") else subject.trim(), plain, html, atts.toList(), replyConv?.id)
             android.widget.Toast.makeText(ctx, t("Skica je spremljena u Arhivu"), android.widget.Toast.LENGTH_SHORT).show()
@@ -141,7 +141,7 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
                     .background(if (canSend) wm.accentFill else mix(wm.header, wm.fg, 0.12f))
                     .clickable(enabled = canSend) {
                         editor.html { html ->
-                            val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+                            val plain = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().replace("\uFFFC", "").trim()
                             val cleanHtml = if (plain.isEmpty() && html.replace(Regex("<[^>]+>"), "").isBlank()) "" else html
                             args.draftId?.let { store.dropConv(it) }
                             if (replyConv != null) store.reply(replyConv.id, plain, cleanHtml, atts.toList(), toList)?.let { mid ->

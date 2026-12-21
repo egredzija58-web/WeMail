@@ -229,12 +229,16 @@ object GmailParse {
         val lines = body.lines()
         val idx = lines.indexOfFirst { l ->
             val t = l.trim()
-            (t.endsWith("wrote:") || t.endsWith("napisao:") || t.endsWith("napisala:") || t.endsWith("je napisao/la:") || t.endsWith("schrieb:")) && t.length < 200
+            (t.endsWith("wrote:") || t.endsWith("napisao:") || t.endsWith("napisala:") || t.endsWith("napisao je:") || t.endsWith("napisala je:") ||
+                t.endsWith("je napisao/la:") || t.endsWith("schrieb:")) && t.length < 200
         }.let { if (it >= 0) it else lines.indexOfFirst { it.trimStart().startsWith(">") } }
+            // Gmail zna prelomiti „pon, 21. pro 2026. u 11:30 <x@y> napisao je:” u dva retka.
+            .let { i -> if (i > 0 && lines[i].trimStart().startsWith("<") && Regex("""\d{1,2}:\d{2}""").containsMatchIn(lines[i - 1])) i - 1 else i }
         if (idx <= 0) return Triple(body.trim(), "", "")
         val head = lines.take(idx).joinToString("\n").trim()
-        val who = lines[idx].trim().let { Regex("""(?:,|\s)\s*([^,<]+?)\s*(?:<[^>]+>)?\s*(?:wrote|je napisao|napisao|napisala)""").find(it)?.groupValues?.get(1)?.trim() ?: "" }
-        val q = lines.drop(idx + 1).map { it.trimStart().removePrefix(">").removePrefix(" ") }.joinToString("\n").trim()
+        val who = (lines[idx].trim() + " " + lines.getOrElse(idx + 1) { "" }.trim()).let { Regex("""(?:,|\s)\s*([^,<]+?)\s*(?:<[^>]+>)?\s*(?:wrote|je napisao|napisao|napisala)""").find(it)?.groupValues?.get(1)?.trim() ?: "" }
+        val attrEnd = lines.indexOfFirst { it.trim().let { t -> t.endsWith(":") && (t.contains("napisa") || t.contains("wrote") || t.contains("schrieb")) } }.coerceAtLeast(idx)
+        val q = lines.drop(attrEnd + 1).map { it.trimStart().removePrefix(">").removePrefix(" ") }.joinToString("\n").trim()
         return Triple(head.ifEmpty { body.trim() }, q.take(400), who)
     }
 

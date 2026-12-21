@@ -1167,7 +1167,7 @@ fun sortConvs(list: List<Conversation>, mode: String, accounts: List<Account>): 
         "oldest" -> list.sortedBy { it.last.time }
         "account" -> { val idx = accounts.mapIndexed { i, a -> a.id to i }.toMap(); list.sortedWith(compareBy<Conversation> { idx[it.accountId] ?: 99 }.then(byTime)) }
         "sender" -> list.sortedWith(compareBy<Conversation> { (it.starter ?: it.participants.first()).name.lowercase() }.then(byTime))
-        "attachments" -> list.sortedWith(compareBy<Conversation> { c -> if (c.messages.any { m -> m.attachments.any { it.cid.isEmpty() } }) 0 else 1 }.then(byTime))
+        "attachments" -> list.sortedWith(compareBy<Conversation> { c -> if (c.messages.any { m -> m.attachments.any { !m.isInline(it) } }) 0 else 1 }.then(byTime))
         else -> list.sortedWith(byTime)
     }
 }

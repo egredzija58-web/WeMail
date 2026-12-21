@@ -338,6 +338,10 @@ private fun metaOf(a: Attachment) = if (a.remoteId.isNotEmpty() || a.local.isNot
     else -> "${a.kind.ext} · ${a.size}"
 }
 
+/** Ugrađena slika (referencirana iz HTML-a kao cid:). Gmail web stavlja Content-ID i na obične privitke. */
+internal fun Message.isInline(a: Attachment): Boolean =
+    a.cid.isNotEmpty() && html.contains("cid:" + a.cid, ignoreCase = true)
+
 private fun isMedia(a: Attachment) = a.remoteId.isEmpty() && a.local.isEmpty() && a.kind == AttKind.IMAGE || a.kind == AttKind.PNG || a.kind == AttKind.VIDEO
 
 /** Lažna slika: nebo i planine, ili skica stranice za PNG. */
@@ -363,7 +367,7 @@ fun FakePicture(a: Attachment, modifier: Modifier) {
 
 @Composable
 private fun MediaGrid(m: Message, cols: Int, onAtt: (Int) -> Unit) {
-    val items = m.attachments.withIndex().filter { isMedia(it.value) }
+    val items = m.attachments.withIndex().filter { isMedia(it.value) && !m.isInline(it.value) }
     if (items.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.chunked(cols).forEach { row ->
@@ -408,10 +412,10 @@ private fun Bubble(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: (I
                 .background(if (failed) mix(threadBg, wm.error, 0.18f) else bubble)
                 .then(if (failed) Modifier.border(1.5.dp, wm.error, shape) else Modifier)
                 .clickable(onClickLabel = if (failed) t("Pošalji ponovno") else t("Otvori cijeli mail"), onClick = onOpen)) {
-                LinkText(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 21.sp,
+                LinkText(m.body.replace("\uFFFC", "").replace(Regex("\n{3,}"), "\n\n").trim(), color = wm.fg, fontSize = 15.sp, lineHeight = 21.sp,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 6.dp))
                 Box(Modifier.padding(horizontal = 6.dp)) { MediaGrid(m, 2, onAtt) }
-                m.attachments.withIndex().filter { !isMedia(it.value) && it.value.cid.isEmpty() }.forEach { (i, a) ->
+                m.attachments.withIndex().filter { !isMedia(it.value) && !m.isInline(it.value) }.forEach { (i, a) ->
                     Box(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) { AttRow(a, mix(bubble, wm.fg, 0.07f)) { onAtt(i) } }
                 }
                 Text(timeLabel(m.time), color = wm.dim, fontSize = 11.sp,
@@ -443,13 +447,13 @@ private fun FullCard(m: Message, onName: () -> Unit, onOpen: () -> Unit, onAtt: 
         }
         Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LinkText(m.body, color = wm.fg, fontSize = 14.sp, lineHeight = 21.sp)
+            LinkText(m.body.replace("\uFFFC", "").replace(Regex("\n{3,}"), "\n\n").trim(), color = wm.fg, fontSize = 14.sp, lineHeight = 21.sp)
             if (m.mine && m.status != "sent") SendStatus(m)
             if (m.quote.isNotBlank()) Quote(m, onQuote)
         }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MediaGrid(m, 3, onAtt)
-            m.attachments.withIndex().filter { !isMedia(it.value) && it.value.cid.isEmpty() }.forEach { (i, a) -> AttRow(a, mix(wm.card, wm.fg, 0.05f)) { onAtt(i) } }
+            m.attachments.withIndex().filter { !isMedia(it.value) && !m.isInline(it.value) }.forEach { (i, a) -> AttRow(a, mix(wm.card, wm.fg, 0.05f)) { onAtt(i) } }
         }
     }
 }
@@ -499,8 +503,8 @@ private fun SingleMail(conv: Conversation, m: Message, idx: Int, web: Boolean, o
                         Text(m.from.email + " · " + clockLabel(m.time), color = wm.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                HtmlView(m.html, m.attachments.filter { it.cid.isNotEmpty() }, loadInline, Modifier.weight(1f).fillMaxWidth())
-                val files = m.attachments.withIndex().filter { it.value.cid.isEmpty() }
+                HtmlView(m.html, m.attachments.filter { m.isInline(it) }, loadInline, Modifier.weight(1f).fillMaxWidth())
+                val files = m.attachments.withIndex().filter { !m.isInline(it.value) }
                 if (files.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = 170.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     files.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
@@ -517,11 +521,11 @@ private fun SingleMail(conv: Conversation, m: Message, idx: Int, web: Boolean, o
                     Text("→ " + m.to.joinToString(", ") + " · " + clockLabel(m.time), color = wm.dim, fontSize = 12.sp)
                 }
             }
-            LinkText(m.body, color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp)
+            LinkText(m.body.replace("\uFFFC", "").replace(Regex("\n{3,}"), "\n\n").trim(), color = wm.fg, fontSize = 15.sp, lineHeight = 24.sp)
             if (m.signature.isNotBlank()) Text(m.signature, color = wm.dim, fontSize = 14.sp, lineHeight = 21.sp)
             if (m.quote.isNotBlank()) Quote(m, onQuote)
             MediaGrid(m, 2, onAtt)
-            m.attachments.withIndex().filter { !isMedia(it.value) && it.value.cid.isEmpty() }.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
+            m.attachments.withIndex().filter { !isMedia(it.value) && !m.isInline(it.value) }.forEach { (i, a) -> AttRow(a, wm.card) { onAtt(i) } }
         }
         Row(Modifier.fillMaxWidth().background(wm.header).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PillButton(t("Odgovori"), modifier = Modifier.weight(1f), onClick = onReply)
