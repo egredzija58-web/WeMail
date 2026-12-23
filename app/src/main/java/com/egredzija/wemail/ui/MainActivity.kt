@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 sealed class Screen {
     data object Inbox : Screen()
     data class Thread(val convId: String) : Screen()
-    data class Compose(val accountId: String? = null, val to: String = "", val subject: String = "", val body: String = "", val replyConv: String? = null, val draftId: String? = null, val html: String = "") : Screen()
+    data class Compose(val accountId: String? = null, val to: String = "", val subject: String = "", val body: String = "", val replyConv: String? = null, val draftId: String? = null, val html: String = "", val atts: List<com.egredzija.wemail.data.Attachment> = emptyList()) : Screen()
     data object Settings : Screen()
     data object AddAccount : Screen()
 }
@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Notifier.resetSummary(this)
         openConv.value = intent?.getStringExtra("conv")
+        if (savedInstanceState == null) takeShare(intent)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -80,6 +81,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openConv.value = intent.getStringExtra("conv")
+        takeShare(intent)
+    }
+
+    private fun takeShare(i: Intent?) {
+        if (!ShareIn.isShare(i)) return
+        val app = applicationContext
+        Thread { runCatching { ShareIn.handle(app, i!!) } }.start()
     }
 
     override fun onResume() { super.onResume(); WeMailApp.inForeground = true; Notifier.resetSummary(this); Battery.tick++; com.egredzija.wemail.sync.PushService.refresh(this) }
@@ -133,6 +141,8 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
         if (!splash) ActionDialogs(store) { push(it) }
         // Uvod pri prvom pokretanju (preko svega).
         if (!splash && !store.value.settings.onboarded) Onboarding(store)
+        // Podijeljene datoteke: novi mail ili odgovor u razgovoru.
+        if (!splash && store.value.settings.onboarded) ShareSheet(store) { push(it) }
         // Nova verzija na GitHubu.
         if (Updater.showBanner && Updater.available != null && !splash) {
             Box(Modifier.fillMaxSize().systemBarsPadding().padding(bottom = 146.dp), contentAlignment = Alignment.BottomCenter) { UpdateBanner() }

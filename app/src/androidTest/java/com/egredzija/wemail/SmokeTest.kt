@@ -3,6 +3,8 @@ package com.egredzija.wemail
 import android.Manifest
 import android.graphics.Bitmap
 import android.util.Base64
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -250,6 +252,25 @@ class SmokeTest {
             compose.onNodeWithText("Odznači sve").performClick()
             compose.mainClock.advanceTimeBy(800)
             waitText("Svi mailovi")
+        }
+        reset()
+    }
+
+    @Test fun t10_share() {
+        reset(); seed()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
+            compose.runOnUiThread {
+                com.egredzija.wemail.ui.ShareIn.pending = com.egredzija.wemail.ui.ShareIn.Shared(
+                    listOf(com.egredzija.wemail.data.Attachment("Racun.pdf", com.egredzija.wemail.data.AttKind.FILE, "12 KB", mime = "application/pdf", local = "content://x/Racun.pdf")), "", "")
+            }
+            compose.mainClock.advanceTimeBy(500)
+            waitText("Pošalji e-poštom")
+            shot("21_dijeli")
+            compose.onAllNodesWithText("Novi mail").onLast().performClick()
+            compose.mainClock.advanceTimeBy(800); Thread.sleep(500)
+            waitText("Racun.pdf")
+            shot("22_dijeli_novi")
         }
         reset()
     }

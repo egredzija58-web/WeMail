@@ -73,6 +73,8 @@ fun ComposeScreen(store: Store, args: Screen.Compose, back: () -> Unit) {
     val atts = remember { androidx.compose.runtime.mutableStateListOf<com.egredzija.wemail.data.Attachment>().apply {
         // Skica: vrati i njezine privitke.
         args.draftId?.let { id -> state.conversations.find { it.id == id }?.messages?.lastOrNull()?.attachments?.let { addAll(it) } }
+        // Datoteke podijeljene iz druge aplikacije.
+        addAll(args.atts)
     } }
     val acc = state.accounts.find { it.id == from } ?: state.accounts.first()
     val canSend = toList.isNotEmpty() && chips.all { isEmail(it) } && (toInput.isBlank() || isEmail(cleanAddr(toInput)))

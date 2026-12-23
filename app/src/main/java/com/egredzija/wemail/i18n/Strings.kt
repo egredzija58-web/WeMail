@@ -565,4 +565,9 @@ internal val EN: Map<String, String> = mapOf(
     "Pročitani · 4" to "Read · 4",
     "Prikv." to "Pinned",
     "Obav." to "Notif.",
+    "Najprije dodajte račun e-pošte." to "Add an email account first.",
+    "Pošalji e-poštom" to "Send by email",
+    "i još {0}" to "and {0} more",
+    "ili odgovor u postojećem razgovoru" to "or reply in an existing conversation",
+    "Traži razgovor ili osobu" to "Search conversation or person",
 )
