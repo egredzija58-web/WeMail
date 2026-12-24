@@ -125,6 +125,7 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
     androidx.compose.runtime.SideEffect {
         LayerFx.scope = fxScope
         LayerFx.prefs = { store.value.settings.let { it.layerAnim to it.layerAnimMs } }
+        LayerFx.fromRight = { store.value.settings.drawerSide != "left" }
     }
     fun push(s: Screen) = LayerFx.go(true) { stack.add(s) }
     // Poništen novi mail: vrati ga u Novi mail.

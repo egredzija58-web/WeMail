@@ -38,6 +38,10 @@ object LayerFx {
     @JvmStatic var enabled = true
     /** Iz postavki: uključeno i trajanje (ms). */
     var prefs: () -> Pair<Boolean, Int> = { true to 500 }
+    /** Strana bočne ručke: novi sloj dolazi s te strane (true = desno). */
+    var fromRight: () -> Boolean = { true }
+    /** 1 = sloj dolazi s desna, -1 = s lijeva (zrcalno). */
+    private var dir by mutableStateOf(1f)
     private var durationMs = 500
     internal var window: WeakReference<Window>? = null
     internal var scope: CoroutineScope? = null
@@ -65,6 +69,7 @@ object LayerFx {
                 sc!!.launch {
                     p.snapTo(0f)
                     this@LayerFx.forward = forward
+                    dir = if (runCatching { fromRight() }.getOrDefault(true)) 1f else -1f
                     shot = bmp.asImageBitmap()
                     action()
                     runCatching { p.animateTo(1f, tween(durationMs, easing = ease)) }
@@ -80,18 +85,23 @@ object LayerFx {
     private const val DIM = 0.45f
     private val EDGE = Color(0xFF1E1E1E)
 
+    /** Tamna linija na rubu sloja koji ulazi ili izlazi (strana s koje dolazi). */
+    private fun androidx.compose.ui.graphics.drawscope.DrawScope.edge() {
+        val w = 4.dp.toPx()
+        drawRect(EDGE, Offset(if (dir > 0f) 0f else size.width - w, 0f), Size(w, size.height))
+    }
+
     /** Pomak živog sadržaja (gornji sloj kad ide naprijed, donji kad se vraća). */
     fun Modifier.liveLayer(): Modifier = this
         .graphicsLayer {
             val s = shot; val k = p.value
-            translationX = when { s == null -> 0f; forward -> size.width * (1f - k); else -> -UNDER * size.width * (1f - k) }
+            translationX = dir * when { s == null -> 0f; forward -> size.width * (1f - k); else -> -UNDER * size.width * (1f - k) }
         }
         .drawWithContent {
             drawContent()
             val s = shot ?: return@drawWithContent
             val k = p.value
-            if (forward) drawRect(EDGE, Offset.Zero, Size(4.dp.toPx(), size.height))
-            else drawRect(Color.Black, alpha = DIM * (1f - k))
+            if (forward) edge() else drawRect(Color.Black, alpha = DIM * (1f - k))
         }
 
     /** Snimka starog ekrana: ispod (naprijed) ili iznad (natrag) živog sadržaja. */
@@ -102,13 +112,12 @@ object LayerFx {
         Image(s, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()
             .graphicsLayer {
                 val k = p.value
-                translationX = if (forward) -UNDER * size.width * k else size.width * k
+                translationX = dir * if (forward) -UNDER * size.width * k else size.width * k
             }
             .drawWithContent {
                 drawContent()
                 val k = p.value
-                if (forward) drawRect(Color.Black, alpha = DIM * k)
-                else drawRect(EDGE, Offset.Zero, Size(4.dp.toPx(), size.height))
+                if (forward) drawRect(Color.Black, alpha = DIM * k) else edge()
             })
     }
 }
