@@ -63,7 +63,7 @@ object LayerFx {
                     this@LayerFx.forward = forward
                     shot = bmp.asImageBitmap()
                     action()
-                    runCatching { p.animateTo(1f, tween(320, easing = ease)) }
+                    runCatching { p.animateTo(1f, tween(500, easing = ease)) }
                     p.snapTo(1f)
                     shot = null
                     busy = false
@@ -74,7 +74,7 @@ object LayerFx {
 
     private const val UNDER = 0.18f
     private const val DIM = 0.45f
-    private val ORANGE_EDGE = Color(0xFFE95420)
+    private val EDGE = Color(0xFF1E1E1E)
 
     /** Pomak živog sadržaja (gornji sloj kad ide naprijed, donji kad se vraća). */
     fun Modifier.liveLayer(): Modifier = this
@@ -86,7 +86,7 @@ object LayerFx {
             drawContent()
             val s = shot ?: return@drawWithContent
             val k = p.value
-            if (forward) drawRect(ORANGE_EDGE, Offset.Zero, Size(2.dp.toPx(), size.height))
+            if (forward) drawRect(EDGE, Offset.Zero, Size(4.dp.toPx(), size.height))
             else drawRect(Color.Black, alpha = DIM * (1f - k))
         }
 
@@ -104,7 +104,7 @@ object LayerFx {
                 drawContent()
                 val k = p.value
                 if (forward) drawRect(Color.Black, alpha = DIM * k)
-                else drawRect(ORANGE_EDGE, Offset.Zero, Size(2.dp.toPx(), size.height))
+                else drawRect(EDGE, Offset.Zero, Size(4.dp.toPx(), size.height))
             })
     }
 }
