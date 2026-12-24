@@ -36,6 +36,9 @@ import kotlin.reflect.KProperty
 object LayerFx {
     /** Testovi ga gase da bi koraci bili trenutni. */
     @JvmStatic var enabled = true
+    /** Iz postavki: uključeno i trajanje (ms). */
+    var prefs: () -> Pair<Boolean, Int> = { true to 500 }
+    private var durationMs = 500
     internal var window: WeakReference<Window>? = null
     internal var scope: CoroutineScope? = null
     var shot by mutableStateOf<ImageBitmap?>(null); private set
@@ -48,7 +51,8 @@ object LayerFx {
     /** Izvrši promjenu ekrana uz animaciju sloja (naprijed = novi sloj dolazi s desna). */
     fun go(forward: Boolean, action: () -> Unit) {
         val w = window?.get(); val sc = scope
-        val off = w == null || sc == null || busy || !enabled ||
+        val (userOn, ms) = runCatching { prefs() }.getOrDefault(true to 500); durationMs = ms
+        val off = w == null || sc == null || busy || !enabled || !userOn || durationMs <= 0 ||
             android.provider.Settings.Global.getFloat(w.context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         val v = w?.decorView
         if (off || v == null || v.width == 0 || v.height == 0) { action(); return }
@@ -63,7 +67,7 @@ object LayerFx {
                     this@LayerFx.forward = forward
                     shot = bmp.asImageBitmap()
                     action()
-                    runCatching { p.animateTo(1f, tween(500, easing = ease)) }
+                    runCatching { p.animateTo(1f, tween(durationMs, easing = ease)) }
                     p.snapTo(1f)
                     shot = null
                     busy = false

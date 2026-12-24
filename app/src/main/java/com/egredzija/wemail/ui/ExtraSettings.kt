@@ -161,6 +161,27 @@ fun ExtraSettings(store: Store) {
         }
     }
 
+    // ---- Animacija ----
+    GroupTitle(t("Animacija"))
+    BoxedList {
+        SwitchRow(t("Animacija prijelaza"), t("Novi sloj (mapa, razgovor, cijeli mail) uklizne s desnog ruba"), s.layerAnim) { v -> store.settings { it.copy(layerAnim = v) } }
+        if (s.layerAnim) {
+            Divider()
+            var ms by androidx.compose.runtime.remember(s.layerAnimMs) { androidx.compose.runtime.mutableFloatStateOf(s.layerAnimMs.toFloat()) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Trajanje"), color = wm.fg, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(if (ms < 1f) t("Bez animacije") else String.format(java.util.Locale.ROOT, "%.1f s", ms / 1000f), color = wm.accentText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                androidx.compose.material3.Slider(value = ms, onValueChange = { ms = kotlin.math.round(it / 100f) * 100f },
+                    onValueChangeFinished = { val v = ms.toInt(); store.settings { it.copy(layerAnimMs = v) } },
+                    valueRange = 0f..2000f, steps = 19,
+                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = wm.accentFill, activeTrackColor = wm.accentFill, inactiveTrackColor = wm.border,
+                        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
+            }
+        }
+    }
+
     // ---- Uvod ----
     GroupTitle(t("Pomoć"))
     BoxedList {

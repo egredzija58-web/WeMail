@@ -122,7 +122,10 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
     }
 
     val fxScope = androidx.compose.runtime.rememberCoroutineScope()
-    androidx.compose.runtime.SideEffect { LayerFx.scope = fxScope }
+    androidx.compose.runtime.SideEffect {
+        LayerFx.scope = fxScope
+        LayerFx.prefs = { store.value.settings.let { it.layerAnim to it.layerAnimMs } }
+    }
     fun push(s: Screen) = LayerFx.go(true) { stack.add(s) }
     // Poništen novi mail: vrati ga u Novi mail.
     LaunchedEffect(Outbox.reopen) { Outbox.reopen?.let { stack.add(it); Outbox.reopen = null } }

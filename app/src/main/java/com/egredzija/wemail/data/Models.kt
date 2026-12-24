@@ -198,6 +198,9 @@ data class Settings(
     /** Kada je odjeljak sakriven (za uskličnik „stiglo je nešto novo”). */
     /** Uvod (slajdovi) je već pogledan. */
     val onboarded: Boolean = false,
+    /** Animacija slojeva (mape, razgovor, cijeli mail) i njezino trajanje u ms. */
+    val layerAnim: Boolean = true,
+    val layerAnimMs: Int = 500,
     val inboxHiddenAt: Long = 0, val pinnedHiddenAt: Long = 0, val bulkHiddenAt: Long = 0,
     val rules: List<Rule> = emptyList()
 )

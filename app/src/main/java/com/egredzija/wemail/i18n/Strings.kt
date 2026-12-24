@@ -570,4 +570,9 @@ internal val EN: Map<String, String> = mapOf(
     "i još {0}" to "and {0} more",
     "ili odgovor u postojećem razgovoru" to "or reply in an existing conversation",
     "Traži razgovor ili osobu" to "Search conversation or person",
+    "Animacija" to "Animation",
+    "Animacija prijelaza" to "Transition animation",
+    "Novi sloj (mapa, razgovor, cijeli mail) uklizne s desnog ruba" to "A new layer (folder, conversation, full mail) slides in from the right edge",
+    "Trajanje" to "Duration",
+    "Bez animacije" to "No animation",
 )
