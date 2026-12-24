@@ -65,6 +65,7 @@ class SmokeTest {
     private fun reset(lang: String = "hr") {
         app.store.update { it.copy(accounts = emptyList(), conversations = emptyList(),
             settings = it.settings.copy(syncOnLaunch = false, syncMinutes = 0, lang = lang, blocked = emptyList(), onboarded = true)) }
+        com.egredzija.wemail.ui.LayerFx.enabled = false
     }
 
     private fun seed() {
@@ -253,6 +254,22 @@ class SmokeTest {
             compose.mainClock.advanceTimeBy(800)
             waitText("Svi mailovi")
         }
+        reset()
+    }
+
+    @Test fun t11_layers() {
+        reset(); seed()
+        com.egredzija.wemail.ui.LayerFx.enabled = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(2500); Thread.sleep(800)
+            waitText("Sastanak u ponedjeljak")
+            compose.onNodeWithText("Sastanak u ponedjeljak").performClick()
+            Thread.sleep(150); compose.mainClock.advanceTimeBy(120)
+            shot("23_sloj_ulaz")
+            compose.mainClock.advanceTimeBy(600); Thread.sleep(400)
+            shot("24_sloj_razgovor")
+        }
+        com.egredzija.wemail.ui.LayerFx.enabled = false
         reset()
     }
 

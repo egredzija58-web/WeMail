@@ -164,7 +164,7 @@ fun InboxScreen(store: Store, sync: SyncController, push: (Screen) -> Unit) {
     // Kartica i otvorena mapa žive izvan ekrana, pa ostaju kad se vratiš iz razgovora.
     var tab by InboxListMemory.tab
     if (tab != null && accounts.none { it.id == tab }) tab = null
-    var folder by InboxListMemory.folder
+    var folder by FolderNav
     var drawer by remember { mutableStateOf(false) }
     var searchOpen by SearchState::open
     var sortOpen by remember { mutableStateOf(false) }

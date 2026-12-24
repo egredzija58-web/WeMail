@@ -110,9 +110,9 @@ fun ThreadScreen(store: Store, convId: String, back: () -> Unit, push: (Screen) 
     var single by remember { mutableStateOf<Int?>(null) }
     // Odakle se skočilo preko citata, da Natrag vrati na mail na kojem si bio.
     val jumps = remember { androidx.compose.runtime.mutableStateListOf<Int>() }
-    fun openSingle(i: Int) { jumps.clear(); single = i }
-    fun jumpTo(target: Int) { single?.let { jumps.add(it) }; single = target }
-    fun closeSingle() { single = jumps.removeLastOrNull() }
+    fun openSingle(i: Int) = LayerFx.go(true) { jumps.clear(); single = i }
+    fun jumpTo(target: Int) = LayerFx.go(true) { single?.let { jumps.add(it) }; single = target }
+    fun closeSingle() = LayerFx.go(false) { single = jumps.removeLastOrNull() }
     var viewer by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var realView by remember { mutableStateOf<Pair<Attachment, java.io.File>?>(null) }
     var fileLoading by remember { mutableStateOf(false) }

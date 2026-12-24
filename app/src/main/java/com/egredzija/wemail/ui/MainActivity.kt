@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         val store = (application as WeMailApp).store
+        LayerFx.window = java.lang.ref.WeakReference(window)
         setContent {
             val state by store.state.collectAsState()
             WeMailTheme(state.settings) {
@@ -120,13 +121,17 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
         }
     }
 
-    fun push(s: Screen) { stack.add(s) }
+    val fxScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.SideEffect { LayerFx.scope = fxScope }
+    fun push(s: Screen) = LayerFx.go(true) { stack.add(s) }
     // Poništen novi mail: vrati ga u Novi mail.
     LaunchedEffect(Outbox.reopen) { Outbox.reopen?.let { stack.add(it); Outbox.reopen = null } }
-    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun pop() { if (stack.size > 1) LayerFx.go(false) { if (stack.size > 1) stack.removeAt(stack.lastIndex) } }
     BackHandler(enabled = stack.size > 1) { pop() }
 
     Box(Modifier.fillMaxSize().background(wm.bg)) {
+        LayerFx.Shot(above = false)
+        Box(with(LayerFx) { Modifier.fillMaxSize().liveLayer() }.background(wm.bg)) {
         Box(Modifier.fillMaxSize().systemBarsPadding()) {
             when (val top = stack.last()) {
                 Screen.Inbox -> InboxScreen(store, sync, ::push)
@@ -136,6 +141,8 @@ fun AppRoot(store: com.egredzija.wemail.data.Store, openConv: String?, consumedO
                 Screen.AddAccount -> AddAccountScreen(store, ::pop)
             }
         }
+        }
+        LayerFx.Shot(above = true)
         LaunchedEffect(Unit) { if (store.value.settings.autoUpdate) Updater.check(onLaunch = true) }
         if (!splash && stack.last() == Screen.Inbox && store.value.settings.onboarded) BatteryPrompt(store)
         if (!splash) ActionDialogs(store) { push(it) }
