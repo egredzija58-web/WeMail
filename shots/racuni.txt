@@ -1,0 +1,33 @@
+adresa | vrsta | izvor | IMAP | SMTP | prijava (IMAP AUTH)
+ivan@gmail.com | GMAIL | WeMail | :993 | :465 | -
+ivan@hotmail.com | MICROSOFT | WeMail | :993 | :465 | XOAUTH2
+ivan@outlook.com | MICROSOFT | WeMail | :993 | :465 | XOAUTH2
+ivan@live.com | MICROSOFT | WeMail | :993 | :465 | XOAUTH2
+ivan@yahoo.com | OK | WeMail | imap.mail.yahoo.com:993 | smtp.mail.yahoo.com:465 | PLAIN,XOAUTH2,OAUTHBEARER
+ivan@icloud.com | OK | WeMail | imap.mail.me.com:993 | smtp.mail.me.com:587 | ATOKEN,PLAIN,ATOKEN2,XOAUTH2
+ivan@aol.com | OK | WeMail | imap.aol.com:993 | smtp.aol.com:465 | PLAIN,XOAUTH2,OAUTHBEARER
+ivan@gmx.net | OK | WeMail | imap.gmx.net:993 | mail.gmx.net:465 | LOGIN,PLAIN
+ivan@web.de | OK | WeMail | imap.web.de:993 | smtp.web.de:587 | LOGIN,PLAIN
+ivan@zoho.com | OK | WeMail | imap.zoho.com:993 | smtp.zoho.com:465 | PLAIN,XOAUTH2
+ivan@fastmail.com | OK | WeMail | imap.fastmail.com:993 | smtp.fastmail.com:465 | PLAIN,LOGIN,XOAUTH2,OAUTHBEARER
+ivan@yandex.com | OK | WeMail | imap.yandex.com:993 | smtp.yandex.com:465 | PLAIN,XOAUTH2
+ivan@mail.ru | OK | WeMail | imap.mail.ru:993 | smtp.mail.ru:465 | PLAIN,XOAUTH2
+ivan@t-com.hr | NONE |  | :993 | :465 | -
+ivan@net.hr | OK | pogađanje | imap.net.hr:993 | smtp.net.hr:465 | PLAIN
+ivan@email.t-com.hr | OK | pogađanje | mail-new.ht.hr:993 | mail-new.ht.hr:465 | PLAIN
+ivan@inet.hr | NONE |  | :993 | :465 | -
+ivan@vip.hr | OK | pogađanje | mail.vip.hr:993 | mail.vip.hr:587 | PLAIN
+ivan@protonmail.com | OK | autoconfig.protonmail.com | 127.0.0.1:1143 | 127.0.0.1:1025 | -
+ivan@posteo.de | OK | Thunderbird ISPDB | posteo.de:993 | posteo.de:465 | PLAIN,LOGIN
+ivan@mailbox.org | OK | autoconfig.mailbox.org | imap.mailbox.org:993 | smtp.mailbox.org:465 | PLAIN,LOGIN,OAUTHBEARER,XOAUTH2
+ivan@seznam.cz | OK | Thunderbird ISPDB | imap.seznam.cz:993 | smtp.seznam.cz:465 | PLAIN,LOGIN,OAUTHBEARER,XOAUTH2
+ivan@wp.pl | OK | Thunderbird ISPDB | imap.wp.pl:993 (user=lokalni dio) | smtp.wp.pl:465 | PLAIN
+ivan@libero.it | OK | Thunderbird ISPDB | imapmail.libero.it:993 | smtp.libero.it:465 | PLAIN,LOGIN
+ivan@orange.fr | OK | Thunderbird ISPDB | imap.orange.fr:993 | smtp.orange.fr:465 | PLAIN,LOGIN
+ivan@freenet.de | OK | autoconfig.freenet.de | mx.freenet.de:993 | mx.freenet.de:587 | PLAIN,LOGIN
+ivan@t-online.de | OK | Thunderbird ISPDB | secureimap.t-online.de:993 | securesmtp.t-online.de:465 | LOGIN
+ivan@comcast.net | OK | Thunderbird ISPDB | imap.comcast.net:993 | smtp.comcast.net:465 | PLAIN,LOGIN,OAUTHBEARER,XOAUTH2
+ivan@btinternet.com | OK | Thunderbird ISPDB | mail.btinternet.com:993 | mail.btinternet.com:465 | PLAIN
+ivan@unizg.hr | MICROSOFT | MX | :993 | :465 | XOAUTH2
+ivan@fer.hr | MICROSOFT | MX | :993 | :465 | XOAUTH2
+ivan@github.com | MICROSOFT | MX | :993 | :465 | XOAUTH2
