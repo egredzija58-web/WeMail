@@ -124,10 +124,18 @@ object LayerFx {
 
 /** Otvorena mapa u listi: promjena ide kroz animaciju sloja. */
 object FolderNav {
+    private val saved = HashMap<Pair<String, String>?, Pair<Int, Int>>()
     operator fun getValue(thisRef: Any?, property: KProperty<*>): Pair<String, String>? = InboxListMemory.folder.value
     operator fun setValue(thisRef: Any?, property: KProperty<*>, v: Pair<String, String>?) {
         val old = InboxListMemory.folder.value
         if (old == v) return
-        LayerFx.go(forward = v != null) { InboxListMemory.folder.value = v }
+        LayerFx.go(forward = v != null) {
+            // Svaka mapa pamti svoj položaj; nova mapa kreće od vrha (nepročitani).
+            val st = InboxListMemory.state
+            saved[old] = st.firstVisibleItemIndex to st.firstVisibleItemScrollOffset
+            InboxListMemory.folder.value = v
+            val (i, o) = if (v == null) saved[null] ?: (0 to 0) else 0 to 0
+            st.requestScrollToItem(i, o)
+        }
     }
 }
